@@ -37,7 +37,14 @@ cd /Users/apple/Documents/Project/Saku/SakuCore && swift test
 cd /Users/apple/Documents/Project/Saku && xcodebuild -project Saku.xcodeproj -scheme Saku \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 ```
-- Bundle id sementara `com.example.saku`; ganti + pilih Team sebelum dipasang ke iPhone.
+- Bundle id `com.mahendradharma.saku`, Team `2B2QPT542H` (Personal Team gratis → profil berlaku 7 hari).
+- **Pasang ke iPhone pengguna ("Mahenn", iPhone 15, UDID 00008120-000C390C3A2A601E):**
+  ```bash
+  xcodebuild -project Saku.xcodeproj -scheme Saku -configuration Release -destination 'id=00008120-000C390C3A2A601E' -derivedDataPath build -allowProvisioningUpdates build
+  xcrun devicectl device install app --device 00008120-000C390C3A2A601E build/Build/Products/Release-iphoneos/Saku.app
+  ```
+  Bila "No Accounts": profil mungkin tetap sudah dibuat — cek `~/Library/Developer/Xcode/UserData/Provisioning Profiles`
+  lalu build ulang tanpa `-allowProvisioningUpdates`. App berhenti terbuka setelah profil kedaluwarsa → pasang ulang.
 - `project.pbxproj` ditulis tangan (objectVersion 77, `PBXFileSystemSynchronizedRootGroup`): file baru di
   folder `Saku/` otomatis ikut ter-build, tidak perlu mendaftarkannya.
 - **Data demo (DEBUG):** launch argument `-demo` → `DemoData.seedIfRequested` (Saku/App/DemoData.swift)
@@ -239,3 +246,5 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   sebagai gantinya pengguna memilih gambar kartunya sendiri (Tambah Akun → "Tampilan kartu", atau Detail → ⋯ →
   "Tampilan kartu"). `Account.cardImageData` (externalStorage). Semua kartu kini berasio kartu asli; tumpukan
   memperlihatkan 64 pt per kartu. Tanpa gambar → tampilan standar warna penyedia.
+- 2026-12-08 — Repo GitHub privat MahendraDharma/Saku; pengguna satu-satunya kontributor (tanpa Co-Authored-By).
+  App dipasang di iPhone 15 pengguna (Release, Personal Team).
