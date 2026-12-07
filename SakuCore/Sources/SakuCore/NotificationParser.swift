@@ -141,7 +141,7 @@ public enum NotificationParser {
     static let expenseKeywords = [
         "pembayaran", "membayar", "bayar", "debit", "didebit", "transfer ke", "transfer keluar",
         "kirim uang", "mengirim", "terkirim", "pembelian", "belanja", "tarik tunai", "penarikan",
-        "payment", "purchase", "paid", "qris", "transaksi berhasil", "dana keluar", "uang keluar",
+        "payment", "purchase", "paid", "spent", "spend", "qris", "transaksi berhasil", "dana keluar", "uang keluar",
     ]
 
     static let topUpKeywords = ["top up", "topup", "top-up", "isi saldo"]

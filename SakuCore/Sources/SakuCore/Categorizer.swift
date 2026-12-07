@@ -69,6 +69,8 @@ public enum Categorizer {
         (.health, ["apotek", "kimia farma", "guardian", "century", "halodoc", "alodokter", "klinik",
                    "rumah sakit", "siloam", "mayapada"]),
         (.education, ["udemy", "coursera", "ruangguru", "zenius", "sekolah", "kampus", "ukt", "spp"]),
+        // Terakhir, supaya nama toko yang lebih spesifik menang.
+        (.transfer, ["transfer keluar", "account transfer"]),
     ]
 
     /// `isLiabilityAccount`: notifikasi berasal dari akun PayLater/kartu kredit itu sendiri,

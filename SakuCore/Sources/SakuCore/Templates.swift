@@ -41,6 +41,24 @@ enum Templates {
             }
         }
 
+        // myBCA "Financial Diary" (contoh asli 2026-12-08):
+        // "You spent IDR 200,360.00 at Account Transfer." → pengeluaran.
+        // Varian masuk diduga "You received IDR … from …" (belum ada contoh asli).
+        if p == .bca {
+            if let g = captures(#"you\s+spent\s+(?:IDR|Rp\.?)\s?([\d.,]+?)\s+(?:at|on|for)\s+(.+?)\.?$"#, in: all),
+               let amount = AmountParser.parseNumber(g[0]), amount > 0 {
+                return .transaction(ParsedNotification(
+                    amount: amount, direction: .expense, merchant: bcaDiaryMerchant(g[1]),
+                    confidence: 0.95, template: "mybca.diary.spent"))
+            }
+            if let g = captures(#"you\s+(?:received|earned|got)\s+(?:IDR|Rp\.?)\s?([\d.,]+?)\s+(?:from|at)\s+(.+?)\.?$"#, in: all),
+               let amount = AmountParser.parseNumber(g[0]), amount > 0 {
+                return .transaction(ParsedNotification(
+                    amount: amount, direction: .income, merchant: bcaDiaryMerchant(g[1]),
+                    confidence: 0.9, template: "mybca.diary.received"))
+            }
+        }
+
         if p == .bri {
             let succeeded = captures(#"berhasil"#, in: body) != nil
             let amount = AmountParser.classifiedAmounts(in: body).first { !$0.isBalance }?.value
@@ -97,6 +115,16 @@ enum Templates {
         return (1..<max(1, m.numberOfRanges)).compactMap { i in
             guard i < m.numberOfRanges, let r = Range(m.range(at: i), in: text) else { return nil }
             return String(text[r])
+        }
+    }
+
+    /// Financial Diary memakai label kategori berbahasa Inggris, bukan nama toko.
+    static func bcaDiaryMerchant(_ raw: String) -> String {
+        let name = raw.trimmingCharacters(in: .whitespaces)
+        switch name.lowercased() {
+        case "account transfer": return "Transfer keluar"
+        case "incoming transfer": return "Transfer masuk"
+        default: return name
         }
     }
 

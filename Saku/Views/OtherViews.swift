@@ -243,11 +243,13 @@ struct ShortcutsGuideView: View {
                         note("exclamationmark.triangle", "Selalu pilih variabel dari daftar, jangan mengetik teks “Notification” secara manual.")
                         note("calendar", "Isi Tanggal supaya dua transaksi yang sama persis tidak dianggap duplikat.")
                         note("lock.shield", "Kode OTP, transaksi gagal/pending, dan promo otomatis diabaikan dan tidak disimpan.")
+                        note("wrench.and.screwdriver", "Automation tidak jalan? Pastikan “Run Immediately” aktif, buka Saku sekali setelah dipasang/diperbarui, lalu cek “Perlu Dicek” — notifikasi yang ragu-ragu masuk ke sana.")
                     }
 
                     sectionLabel("Tips")
                     Panel {
                         note("creditcard", "Pastikan akun untuk sumber itu sudah ditambahkan di Saku.")
+                        note("book", "myBCA: aktifkan notifikasi “Financial Diary” di myBCA — formatnya (“You spent IDR …”) sudah dikenali.")
                         note("number", "Isi nomor rekening/VA (4 digit terakhir) di akun supaya transfer ke akun sendiri dikenali.")
                         note("tray", "Notifikasi yang tidak terbaca masuk ke “Perlu Dicek” — tidak ada yang hilang.")
                         note("arrow.left.arrow.right", "Top up e-wallet dari rekening otomatis dicatat sebagai transfer, bukan pengeluaran.")

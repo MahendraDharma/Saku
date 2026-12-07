@@ -261,3 +261,7 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   (`PaymentService.deleteAccount`); (d) biaya admin transfer jadi entri pengeluaran terpisah (dulu ikut dianggap
   transfer sehingga tidak terhitung); statistik memakai `isInternalMovement`; (e) Catat Cepat menolak nominal ≤ 0.
   Ditambah `scripts/verify.sh`, `scripts/install-iphone.sh`, CI `tests.yml`.
+- 2026-12-08 — Bug dari iPhone pengguna: notifikasi myBCA "Financial Diary" ("You spent IDR 200,360.00 at Account
+  Transfer.") tidak dikenali ("spent" bukan kata kunci → keyakinan 0,4 → Perlu Dicek). Ditambah template
+  `mybca.diary.spent` (+ dugaan `received`, belum ada contoh asli), kata "spent", kategori Transfer untuk
+  "Account Transfer". Panduan: tips bila automation tidak jalan. 8 konsep logo di `design/icon/out/pilihan-logo.png`.

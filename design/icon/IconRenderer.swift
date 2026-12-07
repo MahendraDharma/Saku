@@ -118,6 +118,145 @@ struct CoinIcon: View {
     }
 }
 
+
+/// Konsep D — "Dompet": dompet lipat ungu dengan kancing koin emas.
+struct WalletIcon: View {
+    var body: some View {
+        ZStack {
+            Color(hex: 0x0B0B12)
+            ZStack(alignment: .trailing) {
+                // Kartu menyembul dari atas dompet
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .fill(Color(hex: 0x30D158))
+                    .frame(width: 520, height: 300)
+                    .offset(x: -110, y: -150)
+                RoundedRectangle(cornerRadius: 90, style: .continuous)
+                    .fill(LinearGradient(colors: [accent, accentDeep], startPoint: .top, endPoint: .bottom))
+                    .frame(width: 720, height: 500)
+                    .shadow(color: .black.opacity(0.4), radius: 20, y: 10)
+                // Tutup / tali dompet
+                RoundedRectangle(cornerRadius: 70, style: .continuous)
+                    .fill(Color.white.opacity(0.95))
+                    .frame(width: 290, height: 190)
+                    .overlay(alignment: .leading) {
+                        Circle().fill(coin).frame(width: 110, height: 110).padding(.leading, 50)
+                    }
+                    .offset(x: 40)
+            }
+            .offset(y: 60)
+        }
+        .frame(width: 1024, height: 1024)
+    }
+}
+
+/// Konsep E — "Kantong Garis": versi minimal; garis kantong putih tebal + satu koin.
+struct PocketLineIcon: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [accent, accentDeep], startPoint: .topLeading, endPoint: .bottomTrailing)
+            Circle().fill(coin).frame(width: 220, height: 220).offset(y: -170)
+            Pocket()
+                .stroke(Color.white, style: StrokeStyle(lineWidth: 64, lineCap: .round, lineJoin: .round))
+                .frame(width: 520, height: 440)
+                .offset(y: 110)
+        }
+        .frame(width: 1024, height: 1024)
+    }
+}
+
+/// Konsep F — "Kantong Petir": kantong putih dengan petir = tercatat otomatis dari notifikasi.
+struct PocketBoltIcon: View {
+    var body: some View {
+        ZStack {
+            Color(hex: 0x0B0B12)
+            Pocket()
+                .fill(LinearGradient(colors: [accent, accentDeep], startPoint: .top, endPoint: .bottom))
+                .frame(width: 640, height: 560)
+                .overlay {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 300, weight: .bold))
+                        .foregroundStyle(coin)
+                        .offset(y: -20)
+                }
+                .offset(y: 40)
+        }
+        .frame(width: 1024, height: 1024)
+    }
+}
+
+/// Konsep G — "Tumpukan Koin": tiga tumpukan koin naik, seperti grafik tabungan.
+struct CoinStackIcon: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x1C1C2E), Color(hex: 0x0B0B12)], startPoint: .top, endPoint: .bottom)
+            HStack(alignment: .bottom, spacing: 40) {
+                stack(2); stack(4); stack(6)
+            }
+            .offset(y: 60)
+        }
+        .frame(width: 1024, height: 1024)
+    }
+    func stack(_ n: Int) -> some View {
+        VStack(spacing: -46) {
+            ForEach(0..<n, id: \.self) { i in
+                Capsule()
+                    .fill(i == 0 ? Color(hex: 0x30D158) : coin)
+                    .overlay(Capsule().stroke(Color.black.opacity(0.18), lineWidth: 8))
+                    .frame(width: 220, height: 96)
+            }
+        }
+    }
+}
+
+/// Konsep H — "Notifikasi Rp": gelembung notifikasi berisi Rp + titik badge.
+struct NotifRpIcon: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [accent, accentDeep], startPoint: .top, endPoint: .bottom)
+            RoundedRectangle(cornerRadius: 120, style: .continuous)
+                .fill(.white)
+                .frame(width: 640, height: 520)
+                .overlay {
+                    Text("Rp").font(.system(size: 300, weight: .heavy, design: .rounded))
+                        .foregroundStyle(accentDeep)
+                }
+                .overlay(alignment: .topTrailing) {
+                    Circle().fill(Color(hex: 0x30D158))
+                        .overlay(Circle().stroke(accent, lineWidth: 26))
+                        .frame(width: 200, height: 200)
+                        .offset(x: 60, y: -60)
+                }
+                .offset(y: 30)
+        }
+        .frame(width: 1024, height: 1024)
+    }
+}
+
+/// Lembar perbandingan: ikon dengan masker sudut iOS + label.
+struct Sheet: View {
+    let items: [(String, AnyView)]
+    var body: some View {
+        let cols = Array(repeating: GridItem(.fixed(300), spacing: 40), count: 4)
+        VStack(alignment: .leading, spacing: 30) {
+            Text("Pilihan logo Saku").font(.system(size: 44, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            LazyVGrid(columns: cols, spacing: 40) {
+                ForEach(items.indices, id: \.self) { i in
+                    VStack(spacing: 14) {
+                        items[i].1
+                            .frame(width: 1024, height: 1024)
+                            .scaleEffect(260.0 / 1024.0)
+                            .frame(width: 260, height: 260)
+                            .clipShape(RoundedRectangle(cornerRadius: 58, style: .continuous))
+                        Text(items[i].0).font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
+                    }
+                }
+            }
+        }
+        .padding(60)
+        .background(Color(hex: 0x1C1C1E))
+    }
+}
+
 @MainActor
 func save<V: View>(_ view: V, _ path: String) {
     let renderer = ImageRenderer(content: view)
@@ -135,4 +274,19 @@ MainActor.assumeIsolated {
     save(CoinIcon(), out + "/C-koin-s.png")
     save(PocketIcon(variant: .dark), out + "/A-kantong-dark.png")
     save(PocketIcon(variant: .tinted), out + "/A-kantong-tinted.png")
+    save(WalletIcon(), out + "/D-dompet.png")
+    save(PocketLineIcon(), out + "/E-kantong-garis.png")
+    save(PocketBoltIcon(), out + "/F-kantong-petir.png")
+    save(CoinStackIcon(), out + "/G-tumpukan-koin.png")
+    save(NotifRpIcon(), out + "/H-notifikasi-rp.png")
+    save(Sheet(items: [
+        ("A · Kantong", AnyView(PocketIcon())),
+        ("B · Tumpukan kartu", AnyView(StackIcon())),
+        ("C · Koin S", AnyView(CoinIcon())),
+        ("D · Dompet", AnyView(WalletIcon())),
+        ("E · Kantong garis", AnyView(PocketLineIcon())),
+        ("F · Kantong petir", AnyView(PocketBoltIcon())),
+        ("G · Tumpukan koin", AnyView(CoinStackIcon())),
+        ("H · Notifikasi Rp", AnyView(NotifRpIcon())),
+    ]), out + "/pilihan-logo.png")
 }

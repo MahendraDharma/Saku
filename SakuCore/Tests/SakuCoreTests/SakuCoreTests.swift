@@ -166,3 +166,34 @@ import Testing
         #expect(a != Fingerprint.make(provider: .blu, text: "bayar rp10.000 di x"))
     }
 }
+
+@Suite struct MyBCADiaryTests {
+    // Contoh asli dari iPhone pengguna (2026-12-08), app myBCA, judul "Financial Diary".
+    @Test func spentAccountTransfer() throws {
+        let outcome = NotificationParser.parse(NotificationInput(
+            provider: .bca, title: "Financial Diary",
+            body: "You spent IDR 200,360.00 at Account Transfer."))
+        guard case let .transaction(p) = outcome else { Issue.record("bukan transaksi: \(outcome)"); return }
+        #expect(p.amount == 200_360)
+        #expect(p.direction == .expense)
+        #expect(p.merchant == "Transfer keluar")
+        #expect(p.confidence >= 0.9)
+        #expect(p.template == "mybca.diary.spent")
+        #expect(Categorizer.category(merchant: p.merchant, text: "You spent IDR 200,360.00 at Account Transfer.",
+                                     direction: .expense, isTopUp: false) == .transfer)
+    }
+
+    @Test func spentAtMerchant() throws {
+        let p = try #require(NotificationParser.parse(
+            title: "Financial Diary", body: "You spent IDR 45,000.00 at Indomaret.", provider: .bca))
+        #expect(p.amount == 45_000)
+        #expect(p.merchant == "Indomaret")
+    }
+
+    @Test func genericSpentKeywordIsExpense() throws {
+        let p = try #require(NotificationParser.parse(
+            title: nil, body: "You spent Rp12.000 on coffee", provider: .other))
+        #expect(p.direction == .expense)
+        #expect(p.confidence >= 0.6)
+    }
+}
