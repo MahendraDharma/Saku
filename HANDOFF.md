@@ -23,7 +23,7 @@ Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
 
 | Bagian | Status |
 |---|---|
-| SakuCore (logika murni) | ✅ 38 tes lolos (`cd SakuCore && swift test`) |
+| SakuCore (logika murni) | ✅ 45 tes lolos (`cd SakuCore && swift test`) |
 | App SwiftUI + SwiftData | ✅ build sukses; jalan di simulator dengan data demo (`-demo`) |
 | Simulator | 🟡 runtime iOS 27 terpasang (iPhone 15). Home + panel Valas + layout Tukar Valas terverifikasi; ketik nominal → Simpan belum terverifikasi (Mac 8 GB terlalu lambat, input keyboard tidak masuk) |
 | Figma | ✅ 6 layar + komponen; pengguna sedang meninjau |
@@ -54,7 +54,7 @@ cd /Users/apple/Documents/Project/Saku && xcodebuild -project Saku.xcodeproj -sc
 - **Data demo (DEBUG):** launch argument `-demo` → `DemoData.seedIfRequested` (Saku/App/DemoData.swift)
   **menghapus semua data** lalu mengisi akun BCA/blu/GoPay, "BCA USD", "blu SGD", GoPay Later, contoh transaksi,
   tukar Rp1.580.000 → USD 100, kurs SGD 12.158, cicilan PayLater, dan 2 item "Perlu Dicek".
-- **Buka layar langsung (DEBUG):** tambahkan `-screen bank|valas|paylater|review|bills|guide|add|add-paylater` saat launch.
+- **Buka layar langsung (DEBUG):** tambahkan `-screen bank|valas|paylater|review|bills|guide|automation|add|add-paylater` saat launch.
   `-cardArt <folder>` (berisi bca.png/blu.png) memasang gambar kartu ke akun demo BCA & blu
   (`HomeView.openRequestedScreen`). Jauh lebih andal daripada scroll/tap di simulator yang lambat.
 - **Simulator di Mac 8 GB:** tool `launch` sering timeout. Pakai:
@@ -265,3 +265,10 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   Transfer.") tidak dikenali ("spent" bukan kata kunci → keyakinan 0,4 → Perlu Dicek). Ditambah template
   `mybca.diary.spent` (+ dugaan `received`, belum ada contoh asli), kata "spent", kategori Transfer untuk
   "Account Transfer". Panduan: tips bila automation tidak jalan. 8 konsep logo di `design/icon/out/pilihan-logo.png`.
+- 2026-12-08 — Uji & indikator automation. iOS tidak mengizinkan app melihat automation yang terpasang, jadi
+  bukti satu-satunya adalah saat automation jalan: `CaptureNotificationIntent` mencatat setiap panggilan ke
+  `AutomationMonitor` (UserDefaults `automationLog`, maks. 50, hanya ringkasan hasil — tanpa teks notifikasi/OTP;
+  logika di `SakuCore/AutomationLog.swift`). Home: chip "● Otomatis aktif/sepi/belum aktif" (hijau = jalan ≤7 hari).
+  Layar `AutomationTestView` (Home → chip, menu ⋯ → Uji automation, atau Panduan): Tes langsung (tunggu panggilan
+  berikutnya setelah "Mulai tes"), status per sumber, riwayat 10 terakhir, dan "Uji teks notifikasi" (parse tanpa
+  menyimpan, menunjukkan akan tercatat / Perlu Dicek / diabaikan).

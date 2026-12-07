@@ -46,6 +46,14 @@ enum DemoData {
         pay.createPlan(title: "Tokopedia · Jaket", principal: 600_000, months: 3, monthlyInterestPercent: 2.5,
                        firstDueDate: InstallmentPlanner.firstDueDate(afterPurchase: day(4), dueDay: 5), account: later,
                        purchaseDate: day(4), purchase: jaket)
+        // Contoh riwayat automation: BCA baru saja jalan, GoPay sudah lama.
+        AutomationMonitor.clear()
+        var log = AutomationLog()
+        log.append(AutomationRun(provider: .gopay, date: cal.date(byAdding: .day, value: -9, to: .now) ?? .now,
+                                 result: .ignored, summary: "Notifikasi promo."))
+        log.append(AutomationRun(provider: .bca, date: cal.date(byAdding: .minute, value: -3, to: .now) ?? .now,
+                                 result: .recorded, summary: "Keluar Rp200.360 · Transfer keluar"))
+        UserDefaults.standard.set(log.encoded(), forKey: AutomationMonitor.key)
         // Dua contoh "Perlu Dicek" (layar Figma 05).
         let review = PendingCapture(provider: .bca, title: "Transaksi Kartu Debit",
                                     body: "Transaksi Rp150.000 di SPBU 34.123 telah diproses.",

@@ -60,7 +60,9 @@ struct CaptureNotificationIntent: AppIntent {
         let service = CaptureService(context: AppModel.container.mainContext)
         let input = NotificationInput(provider: source.provider, title: notificationTitle,
                                       subtitle: notificationSubtitle, body: text, postedAt: notificationDate)
-        switch service.capture(input) {
+        let outcome = service.capture(input)
+        AutomationMonitor.record(source.provider, outcome)
+        switch outcome {
         case let .recorded(entry, transferMatched, installment):
             var message = "\(entry.direction == .income ? "Masuk" : "Keluar") \(entry.formatted())"
             if let merchant = entry.merchant { message += " · \(merchant)" }

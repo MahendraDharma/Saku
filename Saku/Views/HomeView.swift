@@ -18,6 +18,7 @@ struct HomeView: View {
     @State private var showRates = false
     @State private var showReview = false
     @State private var showBills = false
+    @State private var showAutomationTest = false
     @State private var addEntryFor: Account?
 
     private var assets: [Account] { accounts.filter { !$0.isLiability } }
@@ -98,6 +99,7 @@ struct HomeView: View {
             }
             .navigationDestination(isPresented: $showReview) { ReviewInboxView() }
             .navigationDestination(isPresented: $showBills) { BillsView() }
+            .navigationDestination(isPresented: $showAutomationTest) { AutomationTestView() }
             #if DEBUG
             .task { await openRequestedScreen() }
             #endif
@@ -116,6 +118,8 @@ struct HomeView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("Saku").font(.largeTitle.bold())
+            NavigationLink { AutomationTestView() } label: { AutomationStatusChip() }
+                .buttonStyle(.plain)
             Spacer()
             NavigationLink { BillsView() } label: { CircleIcon(systemName: "calendar") }
                 .accessibilityLabel("Semua tagihan")
@@ -124,6 +128,7 @@ struct HomeView: View {
                 Button("Tukar valas", systemImage: "dollarsign.arrow.circlepath") { showExchange = true }
                 Button("Kurs valas", systemImage: "chart.line.uptrend.xyaxis") { showRates = true }
                 Button("Atur pencatat otomatis", systemImage: "bolt.badge.automatic") { showGuide = true }
+                Button("Uji automation", systemImage: "checkmark.seal") { showAutomationTest = true }
             } label: { CircleIcon(systemName: "ellipsis") }
                 .accessibilityLabel("Menu")
         }
@@ -142,6 +147,7 @@ struct HomeView: View {
         case "review": showReview = true
         case "bills": showBills = true
         case "guide": showGuide = true
+        case "automation": showAutomationTest = true
         case "add": showAddEntry = true
         case "add-paylater": addEntryFor = accounts.first(where: \.isLiability)
         default: break

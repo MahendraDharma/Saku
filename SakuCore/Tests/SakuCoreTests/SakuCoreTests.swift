@@ -197,3 +197,47 @@ import Testing
         #expect(p.confidence >= 0.6)
     }
 }
+
+@Suite struct AutomationLogTests {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    func run(_ p: Provider, minutesAgo: Double, _ r: AutomationRun.Result = .recorded) -> AutomationRun {
+        AutomationRun(provider: p, date: now.addingTimeInterval(-minutesAgo * 60), result: r, summary: "x")
+    }
+
+    @Test func healthStates() {
+        var log = AutomationLog()
+        #expect(log.health(for: .bca, now: now) == .never)
+        log.append(run(.bca, minutesAgo: 5))
+        #expect(log.health(for: .bca, now: now) == .active(lastRun: now.addingTimeInterval(-300)))
+        #expect(log.health(for: .gopay, now: now) == .never)
+        log.append(run(.gopay, minutesAgo: 60 * 24 * 10))
+        if case .quiet = log.health(for: .gopay, now: now) {} else { Issue.record("harus quiet") }
+        // Tanpa sumber = gabungan: yang terbaru (BCA) aktif.
+        if case .active = log.health(now: now) {} else { Issue.record("harus active") }
+        #expect(log.providers == [.bca, .gopay])
+    }
+
+    @Test func ringBufferKeepsNewest() {
+        var log = AutomationLog()
+        for i in 0..<(AutomationLog.limit + 10) { log.append(run(.bca, minutesAgo: Double(1000 - i))) }
+        #expect(log.runs.count == AutomationLog.limit)
+        #expect(log.runs.first?.date == now.addingTimeInterval(-Double(1000 - (AutomationLog.limit + 9)) * 60))
+    }
+
+    @Test func firstRunAfterStart() {
+        var log = AutomationLog()
+        log.append(run(.bca, minutesAgo: 30))
+        let start = now.addingTimeInterval(-10 * 60)
+        #expect(log.firstRun(after: start) == nil)
+        log.append(run(.bca, minutesAgo: 2, .ignored))
+        log.append(run(.bca, minutesAgo: 1))
+        #expect(log.firstRun(after: start)?.result == .ignored)
+    }
+
+    @Test func roundTripsAsJSON() {
+        var log = AutomationLog()
+        log.append(run(.ovo, minutesAgo: 1, .review))
+        #expect(AutomationLog.decode(log.encoded()) == log)
+        #expect(AutomationLog.decode(nil) == AutomationLog())
+    }
+}

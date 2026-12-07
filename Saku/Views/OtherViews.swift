@@ -170,6 +170,8 @@ struct ShortcutsGuideView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @Query(sort: \PendingCapture.receivedAt, order: .reverse) private var pending: [PendingCapture]
+    @AppStorage(AutomationMonitor.key) private var automationRaw = Data()
+    private var automationLog: AutomationLog { AutomationLog.decode(automationRaw) }
 
     private let steps = [
         "Buka app Shortcuts → tab Automation → tombol +.",
@@ -193,6 +195,20 @@ struct ShortcutsGuideView: View {
                         Text("Setiap kali bank, e-wallet, atau PayLater mengirim notifikasi, Shortcuts meneruskannya ke Saku untuk dicatat.")
                             .font(.subheadline).foregroundStyle(Theme.textSecondary)
                     }
+
+                    NavigationLink { AutomationTestView() } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "checkmark.seal")
+                            Text("Uji automation").font(.subheadline.weight(.semibold))
+                            Spacer()
+                            AutomationStatusChip()
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
 
                     sectionLabel("Contoh automation")
                     VStack(spacing: 8) {
@@ -218,14 +234,15 @@ struct ShortcutsGuideView: View {
                         sectionLabel("Status")
                         Panel {
                             ForEach(accounts) { account in
-                                let last = lastSeen(for: account)
+                                let last = [lastSeen(for: account), automationLog.lastRun(for: account.provider)?.date]
+                                    .compactMap { $0 }.max()
                                 HStack(spacing: 10) {
                                     Circle().fill(last == nil ? Theme.textSecondary : Theme.positive)
                                         .frame(width: 8, height: 8)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(account.name).font(.subheadline.weight(.semibold))
-                                        Text(last.map { "Terakhir mencatat " + $0.formatted(.relative(presentation: .named).locale(Locale(identifier: "id_ID"))) }
-                                             ?? "Belum ada notifikasi")
+                                        Text(last.map { "Automation terakhir jalan " + $0.relativeID }
+                                             ?? "Automation belum pernah jalan")
                                             .font(.caption).foregroundStyle(Theme.textSecondary)
                                     }
                                     Spacer()
