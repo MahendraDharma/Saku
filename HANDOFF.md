@@ -1,0 +1,241 @@
+# HANDOFF — Saku
+
+> **Baca file ini dulu sebelum mengerjakan apa pun di proyek Saku.**
+> Isinya: status, arsitektur, keputusan, pengetahuan hasil riset, jebakan, dan langkah berikutnya.
+> Perbarui bagian "Status" dan "Log keputusan" setiap selesai satu pekerjaan.
+
+Terakhir diperbarui: 2026-12-08
+
+---
+
+## 1. Ringkasan produk
+
+Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
+- Kartu untuk bank (BCA, Mandiri, BRI, BNI, blu, Jago, SeaBank, Jenius), e-wallet (GoPay, OVO, DANA,
+  ShopeePay, LinkAja), PayLater (GoPay Later, SPayLater, Kredivo, Akulaku), kartu kredit, tunai.
+- **Fitur utama:** pencatatan otomatis dari notifikasi bank/e-wallet memakai automation Shortcuts iOS 27
+  "Saat saya menerima notifikasi dari <app>" → action App Intent **"Catat dari Notifikasi"**.
+- **PayLater:** cicilan (bunga flat) + pengingat H-3, H-1, hari H jam 09:00; pembayaran dari rekening
+  otomatis menandai cicilan lunas.
+- Pengguna berkomunikasi dalam **Bahasa Indonesia**.
+
+## 2. Status (per 2026-12-08)
+
+| Bagian | Status |
+|---|---|
+| SakuCore (logika murni) | ✅ 38 tes lolos (`cd SakuCore && swift test`) |
+| App SwiftUI + SwiftData | ✅ build sukses; jalan di simulator dengan data demo (`-demo`) |
+| Simulator | 🟡 runtime iOS 27 terpasang (iPhone 15). Home + panel Valas + layout Tukar Valas terverifikasi; ketik nominal → Simpan belum terverifikasi (Mac 8 GB terlalu lambat, input keyboard tidak masuk) |
+| Figma | ✅ 6 layar + komponen; pengguna sedang meninjau |
+| Desain Figma → SwiftUI | ✅ Keenam layar Figma (01–06) sudah diterapkan & dilihat di simulator. Belum diuji: ketukan tombol & isi nominal (simulator terlalu lambat) |
+| Uji di iPhone asli dengan notifikasi nyata | ❌ belum — **prioritas setelah simulator** |
+
+## 3. Cara menjalankan
+
+```bash
+cd /Users/apple/Documents/Project/Saku/SakuCore && swift test
+cd /Users/apple/Documents/Project/Saku && xcodebuild -project Saku.xcodeproj -scheme Saku \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+```
+- Bundle id sementara `com.example.saku`; ganti + pilih Team sebelum dipasang ke iPhone.
+- `project.pbxproj` ditulis tangan (objectVersion 77, `PBXFileSystemSynchronizedRootGroup`): file baru di
+  folder `Saku/` otomatis ikut ter-build, tidak perlu mendaftarkannya.
+- **Data demo (DEBUG):** launch argument `-demo` → `DemoData.seedIfRequested` (Saku/App/DemoData.swift)
+  **menghapus semua data** lalu mengisi akun BCA/blu/GoPay, "BCA USD", "blu SGD", GoPay Later, contoh transaksi,
+  tukar Rp1.580.000 → USD 100, kurs SGD 12.158, cicilan PayLater, dan 2 item "Perlu Dicek".
+- **Buka layar langsung (DEBUG):** tambahkan `-screen bank|valas|paylater|review|bills|guide|add|add-paylater` saat launch.
+  `-cardArt <folder>` (berisi bca.png/blu.png) memasang gambar kartu ke akun demo BCA & blu
+  (`HomeView.openRequestedScreen`). Jauh lebih andal daripada scroll/tap di simulator yang lambat.
+- **Simulator di Mac 8 GB:** tool `launch` sering timeout. Pakai:
+  ```bash
+  xcrun simctl install EF916F27-E98E-4DC3-9DBF-839F39C5AE87 build/Build/Products/Debug-iphonesimulator/Saku.app
+  xcrun simctl launch --terminate-running-process EF916F27-E98E-4DC3-9DBF-839F39C5AE87 com.example.saku -demo
+  ```
+  Aktivasi app ±30 dtk; ketukan pertama setelah ganti layar sering hilang; saat load tinggi input keyboard tidak
+  diproses sama sekali — tutup app lain dulu.
+
+## 4. Arsitektur
+
+```
+Saku/
+├─ SakuCore/                 Swift package lokal (iOS 18 / macOS 15, swift-tools 6.0, Swift Testing)
+│  ├─ Provider.swift         enum Provider + ProviderKind (isLiability), warna, kata kunci sebutan
+│  ├─ AmountParser.swift     "Rp1.250.000,00" → Int64; classifiedAmounts() membedakan nominal vs SALDO
+│  ├─ NotificationParser.swift  NotificationInput → ParseOutcome (transaction/fragment/ignored/unrecognized)
+│  ├─ Templates.swift        format asli per aplikasi (GoPay, Jago, BRImo, QRIS, Tokopedia Card) — dari KAYA (MIT)
+│  ├─ Pairing.swift          FragmentPairing (GoPay merchant + Jago nominal, 120 dtk) + DateInference (tahun)
+│  ├─ Currency.swift         Currency (kode, desimal, format "USD 1.250,50"), FX (ke Rupiah, kurs tersirat)
+│  ├─ Fingerprint.swift      FNV-1a; DuplicatePolicy (exact / possibleDuplicate / new)
+│  ├─ Categorizer.swift      kategori dari merchant (aturan berurutan, batas kata)
+│  ├─ TransferMatcher.swift  pasangkan 2 sisi transfer (arah berlawanan, akun beda, ≤15 mnt, biaya 0–2.500)
+│  └─ InstallmentPlanner.swift  jadwal cicilan bunga flat; sisa pembulatan di cicilan terakhir
+├─ Saku/
+│  ├─ Models/Models.swift    @Model Account(numberHints, currencyCode) · ExchangeRate(code, rupiahPerUnit) · LedgerEntry(fingerprint, textFingerprint, reference)
+│  │                         · Installment · PendingCapture(kind, parsedAmount, parsedMerchant, pairKey)
+│  ├─ Services/CaptureService.swift  alur otomatis (lihat §5) + confirm() untuk "Perlu Dicek"
+│  ├─ Services/PaymentService.swift  transfer, rencana cicilan, bayar, hapus pasangan transfer
+│  ├─ Services/BillReminders.swift   notifikasi lokal "installment-<id>-<hari>"
+│  ├─ Intents/Intents.swift  CaptureNotificationIntent (Sumber, Isi, Judul, Subjudul, Tanggal), QuickLogIntent
+│  ├─ App/Theme.swift        token desain Figma (warna, radius, font nominal) + komponen bersama
+│  ├─ App/CardArt.swift      gambar kartu pilihan pengguna: potong ke rasio 85,6×54, JPEG ≤1200 px, cache
+│  ├─ App/DemoData.swift     DEBUG: `-demo` (isi data contoh), `-screen …` (buka layar langsung)
+│  └─ Views/                 Home, CardViews, AccountDetail, FormViews, OtherViews (Perlu Dicek, Tagihan, Panduan)
+```
+
+Konvensi model:
+- Akun kewajiban (PayLater/kartu kredit): **saldo negatif = utang**.
+- Transfer = dua `LedgerEntry` dengan `transferGroupID` sama; tidak dihitung sebagai pemasukan/pengeluaran riil.
+- Nama `LedgerEntry` (bukan `Transaction`) untuk menghindari bentrok dengan `SwiftUI.Transaction`;
+  `SakuCore.Category` selalu ditulis lengkap.
+- **Valas:** setiap akun punya `currencyCode` (default "IDR"). Semua `Int64` nominal = **satuan terkecil mata uang
+  akunnya** (Rupiah utuh, sen USD, yen). Format selalu lewat `account.format()` / `entry.formatted()` — jangan
+  `Rupiah.format` untuk nominal akun. Satu akun per mata uang (mis. "BCA USD", "BCA SGD"); valas hanya untuk
+  provider berjenis bank. Total di Home dikonversi ke Rupiah memakai `ExchangeRate` (manual atau kurs tersirat
+  dari tukar valas); valas tanpa kurs tidak dijumlah dan diberi peringatan.
+- Tukar valas = dua entri kategori `.exchange` dengan `transferGroupID` sama (bukan pemasukan/pengeluaran riil).
+  `TransferMatcher` hanya memasangkan mata uang yang sama. Cicilan PayLater & Catat Cepat hanya akun Rupiah.
+- `SourceOption` (AppEnum) harus punya rawValue **sama persis** dengan `Provider` — jika menambah Provider,
+  tambahkan juga di `SourceOption` dan `caseDisplayRepresentations` (AppIntents butuh literal).
+
+## 5. Alur pencatatan (CaptureService.capture)
+
+1. `NotificationParser.parse(input)`:
+   - OTP → `.ignored(.otp)` — **tidak pernah disimpan** (bahkan tidak ke "Perlu Dicek").
+   - gagal/tidak berhasil/dibatalkan (kecuali refund) → `.ignored(.failed)`; diproses/pending → `.ignored(.pending)`.
+   - perantara (transfer ke Tabungan by Jago, "tanya jago", Jago "you've received") → `.ignored(.intermediate)`.
+   - Template per aplikasi dicoba dulu, lalu parser generik berbasis kata kunci.
+   - Promo tanpa kata transaksi → `.ignored(.promo)`; info saldo saja → `.ignored(.informational)`.
+2. Duplikat (`DuplicatePolicy`):
+   - teks + tanggal notifikasi sama → duplikat pasti, diabaikan.
+   - teks sama, tanggal beda ≤ 90 dtk, **atau tanggal tidak dikirim** → "Perlu Dicek" sebagai *kemungkinan duplikat*.
+   - teks sama, selisih > 90 dtk → transaksi baru (dua kali beli kopi yang sama tetap tercatat).
+3. Potongan (`.fragment`): GoPay "berhasil membayar transaksimu di X" (merchant) + Jago "You've paid Rp… with GoPay"
+   (nominal) dipasangkan ≤ 120 dtk → dicatat di akun GoPay. Jika nominal Jago sama dengan pembayaran GoPay yang
+   baru tercatat → dianggap cermin, diabaikan. Potongan yang belum berpasangan tampil di "Perlu Dicek".
+4. Akun untuk sumber belum ada / keyakinan < 0.6 → "Perlu Dicek" dengan hasil baca (tombol
+   "Catat: Pengeluaran" / "Pemasukan" satu ketukan).
+5. Akun dipilih berdasarkan penyedia **dan mata uang** hasil baca (notifikasi tanpa Rp tapi ada "USD 25,00" →
+   akun valas USD penyedia itu). Jika teks berisi Rp **dan** valas **dan** kata valas/kurs/tukar → transaksi tukar
+   valas: sisi Rupiah di akun IDR, sisi valas di akun valas (penyedia sama dulu), kurs disimpan.
+6. Catat → nomor tujuan cocok `Account.numberHints` akun lain → kategori transfer/top up/bayar utang →
+   `TransferMatcher` → cocokkan pembayaran cicilan PayLater (nominal sama, menyebut nama PayLater, ≤ 20 hari).
+
+## 6. Pengetahuan: Shortcuts trigger "Notification" (iOS 27)
+
+- Variabel *Notification* punya properti **Title, Subtitle, Body/Message, Date** (+ app). Saku meminta keempatnya.
+- Wajib **Run Immediately**; matikan "Notify When Run"/"Ask Before Running".
+- **Pilih properti variabel dari daftar**; mengetik "Notification" sebagai teks literal = yang terkirim teks itu.
+- **Jangan pakai filter judul/isi** di trigger dulu (laporan bug di beta) — saring di Saku saja.
+- Belum terverifikasi: apakah jalan saat iPhone terkunci; apakah satu notifikasi bisa memicu dua kali
+  (karena itu ada dedup teks+tanggal).
+- Shortcuts tidak punya try/catch/antrian — Saku berjalan lokal jadi aman; satu perangkat per akun bank
+  supaya tidak dobel (pelajaran my-money-went-bot).
+
+## 7. Pengetahuan: format notifikasi Indonesia
+
+Sumber: KAYA (MIT, format asli), Lumi & Catet.in (ide saja). Detail regex ada di `Templates.swift`.
+
+| Sumber | Format | Hasil |
+|---|---|---|
+| GoPay | `bayar Rp12.000 ke X[ pake GoPay Tabungan by Jago].` | pengeluaran, merchant X |
+| GoPay | `berhasil membayar transaksimu di X` (tanpa Rp) | potongan merchant |
+| Jago | `You've paid Rp37.000 with GoPay` | potongan nominal |
+| Jago | `You've received …` | abaikan (perantara) |
+| GoPay | GoPay Coins / check-in / klaim | promo |
+| BRImo | wajib ada `berhasil`; `Transfer dari … nomor rekening tujuan XXXX0509 sebesar Rp…` | pengeluaran + nomor tujuan |
+| BRImo | `BRIVA 8877…` | pengeluaran; jika VA = VA top-up e-wallet sendiri → top up |
+| BRImo | `Pembelian QRIS` | pengeluaran |
+| E-wallet | `QRIS … diterima` / tanpa judul `Rp… di X` | pemasukan (terima QRIS) |
+| Tokopedia Card | `transaksi pakai Tokopedia Card … senilai Rp… di X pada dd/mm` | pengeluaran; tahun ditebak (≥ 2 hari di depan → tahun lalu). Pakai sumber Kartu Kredit/Lainnya |
+| Bank umum (Lumi/Catet.in) | `Transaksi Debit … Rp50.000 di X … Saldo Rp1.250.000` | nominal pertama = transaksi, "Saldo Rp" = saldo akhir |
+| BCA (Lumi) | label `Merchant:/Penerima:/Pengirim:`, `No. Ref` | pihak lawan & referensi |
+
+Kata yang diabaikan (promo, dari KAYA): check-in, klaim, hadiah, bonus, voucher, promo, diskon, gratis, S&K,
+paket data, aktifkan, ambil coins, dapetin, jangan sampai, beli sekarang, cashback hingga, s/d.
+"Promo hemat diterapkan" di dalam transaksi nyata tetap dicatat.
+
+Valas (generik, **belum diverifikasi dengan notifikasi asli**): "USD 25,00", "US$12.5", "S$20", "100.00 USD";
+"Saldo USD …" = saldo. Format notifikasi rekening valas BCA/blu belum diketahui — minta contoh asli.
+
+**Perlu contoh asli dari pengguna** untuk: BCA, Mandiri (Livin'), BNI, OVO, DANA, ShopeePay, SPayLater,
+Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu tambahkan template + tes.
+
+## 8. Lisensi & aturan
+
+- KAYA (MIT) & my-money-went-bot (MIT): boleh dipakai dengan atribusi → `THIRD_PARTY_NOTICES.md`.
+- Catet.in (AGPL), dime & Squirrel (GPL-3), EasyTrack/Lumi/wallet-expense-tracking-ios (tanpa lisensi):
+  **ide saja, jangan salin kode**.
+- Jangan meniru desain kartu/logo bank; kartu generik dengan warna merek.
+- Jangan pernah menyimpan teks OTP. Contoh teks di tes adalah karangan.
+
+## 9. Figma
+
+- File "Saku – UI/UX": https://www.figma.com/design/huQy0j2Bfif4gIMu2VS0wo
+- Halaman: Layar (0:1), Komponen (2:2). Variabel koleksi "Saku" (color/*, space/*, radius/*), 10 text style (Inter).
+- Komponen: Status Bar 3:3, Account Card 3:15, Stat Row 3:28, Entry Row 3:31, Bill Row 3:42, Form Row 3:48,
+  Button 3:59, FAB 3:60, Circle Button 3:63, Segmented 3:68, ikon di frame 2:33.
+- Layar: 01 Home 4:2, 02 Detail Kartu 4:157, 03 Detail PayLater 5:208, 04 Tambah Transaksi PayLater 5:344,
+  05 Perlu Dicek 6:337, 06 Pencatat Otomatis 6:396.
+- **Batas pemakaian:** akun Figma pengguna paket Starter; pada 2026-12-08 kena batas jumlah panggilan MCP
+  ("tool call limit on the Starter plan") saat menambah desain Valas. Desain Valas (panel Valas di Home, kartu
+  "BCA USD", layar Tukar Valas, layar Kurs Valas) **belum ada di Figma** — spesifikasinya di `design/valas-spec.md`.
+- **Sumber spesifikasi tanpa kuota Figma:** skrip `use_figma` yang membangun file ini ada di transkrip sesi
+  0514bccd (token warna/radius/teks, komponen, tiap layar). Token sudah dipindah ke `Saku/App/Theme.swift`
+  — pakai itu, jangan hardcode warna.
+- Jebakan Figma MCP: SF Pro tidak ter-render di server → pakai Inter (iOS tetap SF Pro); paint bervariabel +
+  opacity tidak berlaku → pakai solid tanpa variabel; frame auto-layout perlu `primaryAxisSizingMode = AUTO`.
+
+## 10. Troubleshooting
+
+| Gejala | Penyebab / solusi |
+|---|---|
+| Tidak ada yang tercatat | Automation tidak "Run Immediately"; parameter diisi teks literal bukan properti variabel; akun sumber belum ada (cek "Perlu Dicek") |
+| Transaksi kedua yang identik hilang | Tanggal Notifikasi tidak diisi di automation → masuk "kemungkinan duplikat" |
+| Nominal salah = saldo | Cek `AmountParser.isBalancePrefix`; tambah tes dengan teks asli |
+| Top up tercatat pengeluaran + pemasukan | TransferMatcher gagal (selisih > 15 mnt / biaya > 2.500) atau `numberHints` belum diisi |
+| GoPay via Jago dobel | Pastikan automation Jago & GoPay sama-sama aktif; pemasangan butuh ≤ 120 dtk |
+| Build error "ambiguous Category/Transaction" | Pakai `SakuCore.Category`, `LedgerEntry` |
+| Simulator tidak ada | Pasang runtime iOS di Xcode → Settings → Components |
+| Nominal desimal terbaca ribuan (USD 1.5 → 15) | AmountField sengaja memakai locale perangkat agar pemisah desimal = tombol keypad; jangan paksa `id_ID` |
+| Ketikan masuk ke field yang salah / tidak muncul | Lag simulator (Mac 8 GB), bukan bug app |
+
+## 11. Langkah berikutnya (urut prioritas)
+
+1. Uji interaksi di iPhone asli (simulator Mac 8 GB terlalu lambat): Tambah Transaksi PayLater → "Perkiraan
+   cicilan" muncul & tersimpan; tombol Bayar/Transfer di Detail; tombol di Perlu Dicek. Tukar Valas: isi Rp1.580.000 → USD 100, cek baris "1 USD = Rp15.800",
+   Simpan, cek panel Valas Home; cek layar Kurs Valas & "Setara Rupiah" di detail akun valas.
+2. Pengguna meninjau Figma → terapkan desain ke SwiftUI (Home, Detail Kartu, PayLater, Perlu Dicek, Panduan).
+   Lalu uji di iPhone asli dengan notifikasi nyata.
+3. Kumpulkan contoh notifikasi asli → template BCA, Mandiri, BNI, OVO, DANA, ShopeePay, SPayLater, Kredivo.
+4. Fitur "Aturan" (ide Catet.in): kondisi → set kategori/merchant/arah/blokir.
+5. Rekonsiliasi saldo memakai `balanceAfter`.
+5b. Gambar kartu: editor potong (geser/zoom) — sekarang dipotong tengah otomatis; uji PhotosPicker di iPhone.
+6. Valas: kurs otomatis dari internet (butuh sumber kurs + izin pengguna; jangan scraping situs bank),
+   template notifikasi valas BCA/blu setelah ada contoh asli, desain layar Valas di Figma.
+7. Kebijakan retensi `rawText` (mis. hapus setelah 30 hari), App Group + widget "Tagihan minggu ini", budget.
+8. Salin baris copyright KAYA ke THIRD_PARTY_NOTICES.md sebelum rilis.
+
+## 12. Log keputusan
+
+- 2026-12-07 — Scaffold SwiftUI+SwiftData+AppIntents; logika murni di SakuCore.
+- 2026-12-08 — Figma dulu, baru Xcode (permintaan pengguna).
+- 2026-12-08 — Riset GitHub; terapkan: filter OTP/gagal/pending, template KAYA, pasangan GoPay+Jago,
+  dedup berbasis tanggal + "kemungkinan duplikat", nominal vs saldo, nomor rekening sendiri,
+  intent menerima subjudul & tanggal, tombol catat satu ketukan, status per sumber.
+- 2026-12-08 — Fitur valas (permintaan pengguna: BCA & blu punya rekening valas): akun per mata uang, nominal
+  dalam satuan terkecil, Tukar Valas, Kurs (manual/tersirat), panel Valas di Home, parser nominal valas.
+- 2026-12-08 — Figma kena batas paket Starter → UI valas langsung di SwiftUI (permintaan pengguna "Langsung ke
+  SwiftUI"): ValasPanel (total + baris per mata uang + "Kurs belum diatur"), `RateText`, AmountField dengan label,
+  prefix mata uang, placeholder, ketuk seluruh baris, locale perangkat. DemoData `-demo` untuk simulator.
+- 2026-12-08 — Desain Figma diterapkan ke SwiftUI tanpa memanggil Figma (kuota Starter): spesifikasi diambil dari
+  skrip pembuatnya. `Theme.swift` = token + komponen (Panel, StatRow, CircleIcon, FABLabel, SakuButtonStyle,
+  BillRow). Home & Detail memakai header kustom (navigation bar disembunyikan). Perlu Dicek & Panduan pindah dari
+  List ke ScrollView+Panel (hapus lewat tombol tong sampah, bukan swipe). `-screen` launch arg untuk cek layar.
+- 2026-12-08 — Layar 04 Tambah Transaksi: nominal besar di tengah (`BigAmountField`), segmented, grup Akun/Kategori/
+  Merchant/Tanggal, grup PayLater, dan bagian baru "Perkiraan cicilan" + total bunga (oranye). Tetap memakai Form
+  (warna grouped bawaan mode gelap sudah sama dengan token Figma).
+- 2026-12-08 — Kartu seperti Worthful (referensi: screenshot IMG_6713–6718 di folder Project). Worthful tampaknya
+  membundel gambar kartu asli per produk bank. Saku TIDAK membundel (merek dagang bank → risiko ditolak App Store);
+  sebagai gantinya pengguna memilih gambar kartunya sendiri (Tambah Akun → "Tampilan kartu", atau Detail → ⋯ →
+  "Tampilan kartu"). `Account.cardImageData` (externalStorage). Semua kartu kini berasio kartu asli; tumpukan
+  memperlihatkan 64 pt per kartu. Tanpa gambar → tampilan standar warna penyedia.

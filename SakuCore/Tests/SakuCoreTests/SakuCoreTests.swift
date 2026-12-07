@@ -1,0 +1,168 @@
+import Foundation
+import Testing
+@testable import SakuCore
+
+// Catatan: teks notifikasi di bawah adalah contoh buatan, bukan format resmi
+// aplikasi bank/e-wallet. Ganti/tambah dengan contoh asli saat tersedia.
+
+@Suite struct AmountParserTests {
+    @Test(arguments: [
+        ("Rp15.000", Int64(15_000)),
+        ("Rp 1.250.000,00", 1_250_000),
+        ("IDR 15,000.00", 15_000),
+        ("Rp1.250.000,50", 1_250_001),
+        ("Rp 50.000.", 50_000),
+        ("Rp15.00", 15),
+        ("Rp 250", 250),
+        ("rp. 99.999", 99_999),
+    ])
+    func parses(text: String, expected: Int64) {
+        #expect(AmountParser.firstAmount(in: text) == expected)
+    }
+
+    @Test func noCurrencyMeansNoAmount() {
+        #expect(AmountParser.firstAmount(in: "Kode OTP 123456") == nil)
+    }
+
+    @Test func findsAllAmounts() {
+        #expect(AmountParser.allAmounts(in: "Bayar Rp10.000 biaya Rp1.000") == [10_000, 1_000])
+    }
+}
+
+@Suite struct NotificationParserTests {
+    @Test func bankExpenseWithMerchant() throws {
+        let p = try #require(NotificationParser.parse(
+            title: "Transaksi Berhasil",
+            body: "Pembayaran QRIS sebesar Rp25.000 di Kopi Kenangan berhasil.",
+            provider: .bca))
+        #expect(p.amount == 25_000)
+        #expect(p.direction == .expense)
+        #expect(p.merchant == "Kopi Kenangan")
+        #expect(p.confidence >= 0.6)
+    }
+
+    @Test func incomingTransfer() throws {
+        let p = try #require(NotificationParser.parse(
+            title: nil, body: "Dana masuk Rp600.000 dari BUDI SANTOSO", provider: .blu))
+        #expect(p.direction == .income)
+        #expect(p.amount == 600_000)
+        #expect(p.merchant == "BUDI SANTOSO")
+    }
+
+    @Test func topUpIsIncomeOnEwalletExpenseOnBank() throws {
+        let wallet = try #require(NotificationParser.parse(
+            title: nil, body: "Top up Rp100.000 berhasil", provider: .gopay))
+        #expect(wallet.direction == .income)
+        #expect(wallet.isTopUp)
+
+        let bank = try #require(NotificationParser.parse(
+            title: nil, body: "Top up GoPay Rp101.000 berhasil", provider: .bca))
+        #expect(bank.direction == .expense)
+    }
+
+    @Test func promoIsIgnored() {
+        #expect(NotificationParser.parse(
+            title: "Promo!", body: "Dapatkan cashback hingga Rp50.000 hari ini", provider: .ovo) == nil)
+    }
+
+    @Test func ambiguousHasLowConfidence() throws {
+        let p = try #require(NotificationParser.parse(title: nil, body: "Rp10.000 Toko Sinar", provider: .dana))
+        #expect(p.confidence < 0.6)
+        // Hanya info saldo → bukan transaksi.
+        #expect(NotificationParser.parse(title: nil, body: "Saldo Rp10.000", provider: .dana) == nil)
+    }
+}
+
+@Suite struct CategorizerTests {
+    @Test func merchants() {
+        #expect(Categorizer.category(merchant: "Indomaret Sudirman", text: "", direction: .expense, isTopUp: false) == .groceries)
+        #expect(Categorizer.category(merchant: "GrabFood", text: "", direction: .expense, isTopUp: false) == .food)
+        #expect(Categorizer.category(merchant: "Gojek", text: "", direction: .expense, isTopUp: false) == .transport)
+        #expect(Categorizer.category(merchant: "Toko Listrik Jaya", text: "", direction: .expense, isTopUp: false) == .bills)
+    }
+
+    @Test func wordBoundary() {
+        // "tri" (operator) tidak boleh cocok dengan "distribusi".
+        #expect(!Categorizer.containsWord("pt distribusi", "tri"))
+        #expect(Categorizer.containsWord("isi pulsa tri", "tri"))
+    }
+
+    @Test func paylaterMentionDependsOnAccount() {
+        let text = "Pembayaran tagihan Kredivo Rp300.000"
+        #expect(Categorizer.category(merchant: nil, text: text, direction: .expense, isTopUp: false) == .debtPayment)
+        #expect(Categorizer.category(merchant: nil, text: text, direction: .expense, isTopUp: false,
+                                     isLiabilityAccount: true) != .debtPayment)
+    }
+}
+
+@Suite struct TransferMatcherTests {
+    let bca = UUID(), gopay = UUID(), ovo = UUID()
+    let now = Date()
+
+    func snap(_ account: UUID, _ amount: Int64, _ dir: Direction, _ offset: TimeInterval = 0) -> TransactionSnapshot {
+        TransactionSnapshot(id: UUID(), accountID: account, amount: amount, direction: dir,
+                            date: now.addingTimeInterval(offset), isTransfer: false)
+    }
+
+    @Test func topUpWithAdminFee() {
+        let bankOut = snap(bca, 101_000, .expense, -30)
+        let walletIn = snap(gopay, 100_000, .income)
+        #expect(TransferMatcher.match(for: walletIn, among: [bankOut]) == bankOut)
+    }
+
+    @Test func rejectsOutsideWindowOrFee() {
+        let walletIn = snap(gopay, 100_000, .income)
+        #expect(TransferMatcher.match(for: walletIn, among: [snap(bca, 100_000, .expense, -3600)]) == nil)
+        #expect(TransferMatcher.match(for: walletIn, among: [snap(bca, 110_000, .expense)]) == nil)
+        #expect(TransferMatcher.match(for: walletIn, among: [snap(gopay, 100_000, .expense)]) == nil)
+    }
+
+    @Test func picksClosestInTime() {
+        let near = snap(bca, 100_000, .expense, -10)
+        let far = snap(ovo, 100_000, .expense, -600)
+        #expect(TransferMatcher.match(for: snap(gopay, 100_000, .income), among: [far, near]) == near)
+    }
+}
+
+@Suite struct InstallmentPlannerTests {
+    var calendar: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Asia/Jakarta")!
+        return c
+    }
+
+    func date(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        calendar.date(from: DateComponents(year: y, month: m, day: d))!
+    }
+
+    @Test func flatInterestAndRemainder() {
+        let plan = InstallmentPlanner.plan(principal: 1_000_000, months: 3, monthlyInterestPercent: 2.95,
+                                           firstDueDate: date(2027, 1, 5), calendar: calendar)
+        #expect(plan.count == 3)
+        #expect(plan.map(\.amount).reduce(0, +) == 1_088_500)
+        #expect(plan[0].dueDate == date(2027, 1, 5))
+        #expect(plan[2].dueDate == date(2027, 3, 5))
+    }
+
+    @Test func zeroInterestSplitsEvenly() {
+        let plan = InstallmentPlanner.plan(principal: 100_000, months: 3, monthlyInterestPercent: 0,
+                                           firstDueDate: date(2027, 1, 1), calendar: calendar)
+        #expect(plan.map(\.amount) == [33_333, 33_333, 33_334])
+    }
+
+    @Test func firstDueDateClampsShortMonths() {
+        #expect(InstallmentPlanner.firstDueDate(afterPurchase: date(2027, 1, 20), dueDay: 31, calendar: calendar)
+                == date(2027, 2, 28))
+        #expect(InstallmentPlanner.firstDueDate(afterPurchase: date(2026, 12, 8), dueDay: 5, calendar: calendar)
+                == date(2027, 1, 5))
+    }
+}
+
+@Suite struct FingerprintTests {
+    @Test func stableAndWhitespaceInsensitive() {
+        let a = Fingerprint.make(provider: .bca, text: "Bayar  Rp10.000\n di X")
+        let b = Fingerprint.make(provider: .bca, text: "bayar rp10.000 di x")
+        #expect(a == b)
+        #expect(a != Fingerprint.make(provider: .blu, text: "bayar rp10.000 di x"))
+    }
+}
