@@ -241,13 +241,14 @@ struct AddEntryView: View {
         let title = merchant.trimmingCharacters(in: .whitespaces)
         let finalCategory = direction == .income && category == .other
             ? (account.isLiability ? .debtPayment : .income) : category
-        context.insert(LedgerEntry(amount: amount, direction: direction, category: finalCategory,
-                                   merchant: title.isEmpty ? nil : title, date: date, account: account))
+        let entry = LedgerEntry(amount: amount, direction: direction, category: finalCategory,
+                                merchant: title.isEmpty ? nil : title, date: date, account: account)
+        context.insert(entry)
         if isPaylaterPurchase && makePlan {
             PaymentService(context: context).createPlan(
                 title: title.isEmpty ? account.provider.displayName : title,
                 principal: amount, months: months, monthlyInterestPercent: interest,
-                firstDueDate: firstDue, account: account)
+                firstDueDate: firstDue, account: account, purchaseDate: date, purchase: entry)
         }
         try? context.save()
         onSaved?()

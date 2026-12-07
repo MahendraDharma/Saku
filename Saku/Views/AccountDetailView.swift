@@ -44,9 +44,7 @@ struct AccountDetailView: View {
             .confirmationDialog("Hapus \(account.name) beserta semua transaksinya?",
                                 isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Hapus", role: .destructive) {
-                    (account.installments ?? []).forEach { BillReminders.cancel($0) }
-                    context.delete(account)
-                    try? context.save()
+                    PaymentService(context: context).deleteAccount(account)
                     dismiss()
                 }
             }

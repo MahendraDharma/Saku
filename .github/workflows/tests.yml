@@ -1,0 +1,20 @@
+name: Tes SakuCore
+
+# Hanya jalan bila logika inti berubah, supaya hemat menit macOS (repo privat).
+on:
+  push:
+    branches: [main]
+    paths: ["SakuCore/**", ".github/workflows/tests.yml"]
+  pull_request:
+    paths: ["SakuCore/**"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        working-directory: SakuCore
+        run: swift test

@@ -100,7 +100,7 @@ final class Account {
                 stats.startBalance += e.signedAmount
             } else if e.date < end {
                 if e.direction == .income { stats.moneyIn += e.amount } else { stats.used += e.amount }
-                if !e.isTransfer {
+                if !e.isInternalMovement {
                     if e.direction == .income { stats.realIncome += e.amount } else { stats.realSpending += e.amount }
                 }
             }
@@ -139,6 +139,8 @@ final class LedgerEntry {
     var reference: String?
     /// Dua entri dengan ID sama = satu transfer antar akun.
     var transferGroupID: UUID?
+    /// Pembelian PayLater + entri bunganya berbagi planID dengan cicilannya.
+    var planID: UUID?
     var account: Account?
 
     init(amount: Int64, direction: Direction, category: SakuCore.Category, merchant: String? = nil,
@@ -166,6 +168,11 @@ final class LedgerEntry {
     var source: EntrySource { EntrySource(rawValue: sourceRaw) ?? .manual }
     var signedAmount: Int64 { direction == .income ? amount : -amount }
     var isTransfer: Bool { transferGroupID != nil }
+    /// Perpindahan uang antar akun sendiri (bukan pemasukan/pengeluaran sungguhan).
+    /// Biaya admin di grup transfer tetap dihitung sebagai pengeluaran.
+    var isInternalMovement: Bool {
+        isTransfer && [.transfer, .exchange, .debtPayment, .topUp].contains(category)
+    }
     var title: String { merchant ?? note ?? category.displayName }
     var currency: Currency { account?.currency ?? .idr }
     func formatted(signed: Bool = false) -> String {

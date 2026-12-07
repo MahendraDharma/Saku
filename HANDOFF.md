@@ -32,6 +32,10 @@ Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
 
 ## 3. Cara menjalankan
 
+**Setiap pembaruan:** `./scripts/verify.sh` (tes SakuCore + build Simulator), lalu `./scripts/install-iphone.sh`
+(verify + build Release + pasang ke iPhone; data di iPhone tetap). CI GitHub Actions (`.github/workflows/tests.yml`)
+menjalankan `swift test` hanya bila `SakuCore/**` berubah — hemat menit macOS di repo privat.
+
 ```bash
 cd /Users/apple/Documents/Project/Saku/SakuCore && swift test
 cd /Users/apple/Documents/Project/Saku && xcodebuild -project Saku.xcodeproj -scheme Saku \
@@ -248,3 +252,12 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   memperlihatkan 64 pt per kartu. Tanpa gambar → tampilan standar warna penyedia.
 - 2026-12-08 — Repo GitHub privat MahendraDharma/Saku; pengguna satu-satunya kontributor (tanpa Co-Authored-By).
   App dipasang di iPhone 15 pengguna (Release, Personal Team).
+- 2026-12-08 — Logo: konsep A "Kantong" (saku berisi kartu hijau + koin emas, latar ungu accent) dipasang ke AppIcon
+  dengan varian dark & tinted. Alternatif B "Tumpukan kartu" dan C "Koin S" ada di `design/icon/out`; render ulang:
+  `swift design/icon/IconRenderer.swift design/icon/out`. PNG AppIcon harus tanpa alpha.
+- 2026-12-08 — Putaran bug 1: (a) bunga cicilan kini tercatat di tanggal pembelian, bukan tanggal simpan;
+  (b) `LedgerEntry.planID` menautkan pembelian PayLater + bunga ke cicilannya — menghapus pembelian ikut menghapus
+  bunga & cicilan yang belum dibayar serta pengingatnya; (c) hapus akun → pasangan transfer di akun lain dilepas
+  (`PaymentService.deleteAccount`); (d) biaya admin transfer jadi entri pengeluaran terpisah (dulu ikut dianggap
+  transfer sehingga tidak terhitung); statistik memakai `isInternalMovement`; (e) Catat Cepat menolak nominal ≤ 0.
+  Ditambah `scripts/verify.sh`, `scripts/install-iphone.sh`, CI `tests.yml`.

@@ -13,7 +13,7 @@ struct PaymentService {
                   date: Date = .now, note: String? = nil) -> UUID {
         let group = UUID()
         let category: SakuCore.Category = to.isLiability ? .debtPayment : .transfer
-        let out = LedgerEntry(amount: amount + fee, direction: .expense, category: category,
+        let out = LedgerEntry(amount: amount, direction: .expense, category: category,
                               merchant: to.name, note: note, date: date, account: from)
         let into = LedgerEntry(amount: amount, direction: .income, category: category,
                                merchant: from.name, note: note, date: date, account: to)
@@ -21,6 +21,13 @@ struct PaymentService {
         into.transferGroupID = group
         context.insert(out)
         context.insert(into)
+        // Biaya admin = pengeluaran sungguhan; satu grup supaya ikut terhapus bersama transfernya.
+        if fee > 0 {
+            let feeEntry = LedgerEntry(amount: fee, direction: .expense, category: .bills,
+                                       merchant: "Biaya admin transfer", note: note, date: date, account: from)
+            feeEntry.transferGroupID = group
+            context.insert(feeEntry)
+        }
         try? context.save()
         return group
     }
@@ -57,8 +64,10 @@ struct PaymentService {
     /// Membuat jadwal cicilan untuk pembelian PayLater dan memasang pengingatnya.
     @discardableResult
     func createPlan(title: String, principal: Int64, months: Int, monthlyInterestPercent: Double,
-                    firstDueDate: Date, account: Account) -> [Installment] {
+                    firstDueDate: Date, account: Account, purchaseDate: Date = .now,
+                    purchase: LedgerEntry? = nil) -> [Installment] {
         let planID = UUID()
+        purchase?.planID = planID
         let plan = InstallmentPlanner.plan(principal: principal, months: months,
                                            monthlyInterestPercent: monthlyInterestPercent,
                                            firstDueDate: firstDueDate)
@@ -71,8 +80,11 @@ struct PaymentService {
         // Bunga menambah utang di luar harga barang.
         let interest = plan.map(\.amount).reduce(0, +) - principal
         if interest > 0 {
-            context.insert(LedgerEntry(amount: interest, direction: .expense, category: .bills,
-                                       merchant: "Bunga \(title)", account: account))
+            // Bunga dicatat pada tanggal pembelian, bukan saat formulir disimpan.
+            let entry = LedgerEntry(amount: interest, direction: .expense, category: .bills,
+                                    merchant: "Bunga \(title)", date: purchaseDate, account: account)
+            entry.planID = planID
+            context.insert(entry)
         }
         try? context.save()
         installments.forEach { BillReminders.schedule($0) }
@@ -110,13 +122,38 @@ struct PaymentService {
     }
 
     /// Menghapus entri; jika bagian dari transfer, pasangannya ikut dihapus.
+    /// Jika pembelian PayLater bercicilan, bunga & cicilan yang belum dibayar ikut dihapus
+    /// (cicilan yang sudah dibayar tetap jadi riwayat), pengingatnya dibatalkan.
     func delete(_ entry: LedgerEntry) {
+        let all = (try? context.fetch(FetchDescriptor<LedgerEntry>())) ?? []
         if let group = entry.transferGroupID {
-            let all = (try? context.fetch(FetchDescriptor<LedgerEntry>())) ?? []
             all.filter { $0.transferGroupID == group }.forEach(context.delete)
         } else {
             context.delete(entry)
         }
+        if let plan = entry.planID {
+            all.filter { $0.planID == plan && $0.id != entry.id }.forEach(context.delete)
+            let installments = (try? context.fetch(FetchDescriptor<Installment>())) ?? []
+            for item in installments where item.planID == plan && !item.isPaid {
+                BillReminders.cancel(item)
+                context.delete(item)
+            }
+        }
+        try? context.save()
+    }
+
+    /// Menghapus akun beserta isinya. Pasangan transfer di akun lain dilepas
+    /// (tetap tercatat, tapi tidak lagi dianggap transfer ke akun yang sudah tidak ada).
+    func deleteAccount(_ account: Account) {
+        (account.installments ?? []).forEach { BillReminders.cancel($0) }
+        let groups = Set((account.entries ?? []).compactMap(\.transferGroupID))
+        if !groups.isEmpty {
+            let all = (try? context.fetch(FetchDescriptor<LedgerEntry>())) ?? []
+            for other in all where other.account?.id != account.id {
+                if let g = other.transferGroupID, groups.contains(g) { other.transferGroupID = nil }
+            }
+        }
+        context.delete(account)
         try? context.save()
     }
 }

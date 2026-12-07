@@ -40,10 +40,12 @@ enum DemoData {
         let pay = PaymentService(context: context)
         pay.exchange(paid: 1_580_000, from: bca, received: 10_000, to: usd, date: day(2)) // USD 100 @ 15.800
         ExchangeRate.set("SGD", 12_158, source: "manual", at: day(6), in: context)
-        context.insert(LedgerEntry(amount: 600_000, direction: .expense, category: .shopping,
-                                   merchant: "Tokopedia · Jaket", date: day(4), account: later))
+        let jaket = LedgerEntry(amount: 600_000, direction: .expense, category: .shopping,
+                                merchant: "Tokopedia · Jaket", date: day(4), account: later)
+        context.insert(jaket)
         pay.createPlan(title: "Tokopedia · Jaket", principal: 600_000, months: 3, monthlyInterestPercent: 2.5,
-                       firstDueDate: InstallmentPlanner.firstDueDate(afterPurchase: day(4), dueDay: 5), account: later)
+                       firstDueDate: InstallmentPlanner.firstDueDate(afterPurchase: day(4), dueDay: 5), account: later,
+                       purchaseDate: day(4), purchase: jaket)
         // Dua contoh "Perlu Dicek" (layar Figma 05).
         let review = PendingCapture(provider: .bca, title: "Transaksi Kartu Debit",
                                     body: "Transaksi Rp150.000 di SPBU 34.123 telah diproses.",

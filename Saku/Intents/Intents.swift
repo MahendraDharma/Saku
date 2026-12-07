@@ -99,6 +99,9 @@ struct QuickLogIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard amount > 0 else {
+            return .result(dialog: "Nominal harus lebih dari 0.")
+        }
         let context = AppModel.container.mainContext
         let accounts = (try? context.fetch(.init(sortBy: [SortDescriptor(\Account.sortOrder)]))) ?? []
         // Catat Cepat memakai akun Rupiah (nominal bulat).
