@@ -3,6 +3,7 @@ import SwiftData
 
 @main
 struct SakuApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {
         WindowGroup {
             HomeView()
@@ -12,6 +13,9 @@ struct SakuApp: App {
                     DemoData.seedIfRequested(AppModel.container.mainContext)
                     #endif
                     await BillReminders.requestAuthorization()
+                }
+                .onChange(of: scenePhase) {
+                    if scenePhase == .active { Task { await PatternSync.sync() } }
                 }
         }
         .modelContainer(AppModel.container)

@@ -1,0 +1,14 @@
+[Unit]
+Description=Saku pattern server (format notifikasi -> masuk/keluar)
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/saku-patterns/env
+ExecStart=/usr/bin/python3 %h/saku-patterns/server.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

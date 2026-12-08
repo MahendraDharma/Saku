@@ -25,9 +25,21 @@ enum LearnedPatternStore {
         save(patterns, defaults)
     }
 
+    /// Jawaban pengguna sendiri dulu; bila tidak ada, format yang disepakati banyak perangkat (server).
+    static func apply(to parsed: ParsedNotification, provider: Provider, title: String?, body: String,
+                      minimumConfidence: Double) -> ParsedNotification {
+        let shape = shape(provider: provider, title: title, body: body)
+        let own = load().apply(to: parsed, shape: shape, minimumConfidence: minimumConfidence)
+        if own.template == "learned" { return own }
+        var shared = PatternSync.shared().apply(to: parsed, shape: shape, minimumConfidence: minimumConfidence)
+        if shared.template == "learned" { shared.template = "learned.shared" }
+        return shared
+    }
+
     static func forget(shape: String, defaults: UserDefaults = .standard) {
         var patterns = load(defaults)
         patterns.forget(shape: shape)
         save(patterns, defaults)
+        PatternSync.markForgotten(shape, defaults)
     }
 }

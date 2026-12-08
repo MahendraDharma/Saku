@@ -337,3 +337,20 @@ import Testing
         #expect(p.merchant == "Mahe**ra ***rma *u")
     }
 }
+
+@Suite struct LearnedPatternMergeTests {
+    @Test func mergeRestoresMissingAndKeepsNewerLocal() {
+        let old = Date(timeIntervalSince1970: 1_000)
+        let new = Date(timeIntervalSince1970: 2_000)
+        var local = LearnedPatterns()
+        local.learn(shape: "bca | a", direction: .income, at: new)
+        local.merge([
+            .init(shape: "bca | a", direction: .expense, updatedAt: old),   // HP lebih baru → tetap income
+            .init(shape: "blu | b", direction: .expense, updatedAt: old),   // belum ada → dipulihkan
+        ])
+        #expect(local.direction(for: "bca | a") == .income)
+        #expect(local.direction(for: "blu | b") == .expense)
+        local.merge([.init(shape: "bca | a", direction: .expense, updatedAt: Date(timeIntervalSince1970: 3_000))])
+        #expect(local.direction(for: "bca | a") == .expense)
+    }
+}

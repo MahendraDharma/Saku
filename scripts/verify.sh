@@ -4,6 +4,9 @@
 set -eu
 cd "$(dirname "$0")/.."
 
+# Kunci server tidak di-commit; buat versi kosong (sinkron mati) bila belum ada.
+[ -f Saku/App/ServerSecrets.swift ] || grep -v '^//' scripts/ServerSecrets.example.swift.txt > Saku/App/ServerSecrets.swift
+
 echo "▶ Tes SakuCore"
 (cd SakuCore && swift test)
 

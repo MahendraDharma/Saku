@@ -84,6 +84,22 @@ public struct LearnedPatterns: Codable, Equatable, Sendable {
         }
     }
 
+    /// Pulihkan jawaban dari server (mis. setelah app dipasang ulang): hanya bentuk yang belum ada di HP,
+    /// atau yang di server lebih baru. Jawaban di HP yang lebih baru tetap menang.
+    public mutating func merge(_ remote: [Rule]) {
+        for r in remote {
+            if let i = rules.firstIndex(where: { $0.shape == r.shape }) {
+                if r.updatedAt > rules[i].updatedAt { rules[i].direction = r.direction; rules[i].updatedAt = r.updatedAt }
+            } else {
+                rules.append(r)
+            }
+        }
+        if rules.count > Self.limit {
+            rules.sort { $0.updatedAt > $1.updatedAt }
+            rules.removeLast(rules.count - Self.limit)
+        }
+    }
+
     public mutating func forget(shape: String) {
         rules.removeAll { $0.shape == shape }
     }

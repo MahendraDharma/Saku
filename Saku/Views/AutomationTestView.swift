@@ -230,6 +230,16 @@ struct AutomationTestView: View {
 
     // MARK: Format yang diingat
 
+    private var syncStatus: String {
+        guard PatternSync.isConfigured else { return "Sinkron server belum diatur — format hanya tersimpan di iPhone ini." }
+        let d = UserDefaults.standard
+        let shared = PatternSync.shared().rules.count
+        if let err = d.string(forKey: PatternSync.lastErrorKey) { return "Sinkron gagal: \(err)" }
+        let last = d.double(forKey: PatternSync.lastSyncKey)
+        guard last > 0 else { return "Belum pernah sinkron dengan server." }
+        return "Sinkron \(Date(timeIntervalSince1970: last).relativeID) · \(shared) format bersama dari pengguna lain"
+    }
+
     private var learnedPanel: some View {
         let rules = LearnedPatterns.decode(learnedRaw).rules.sorted { $0.updatedAt > $1.updatedAt }
         return Panel {
@@ -238,6 +248,7 @@ struct AutomationTestView: View {
             if rules.isEmpty {
                 Text("Belum ada format yang diingat.").font(.subheadline).foregroundStyle(Theme.textSecondary)
             }
+            Text(syncStatus).font(.caption).foregroundStyle(Theme.textSecondary)
             ForEach(rules, id: \.shape) { rule in
                 ThemeDivider()
                 HStack(alignment: .top, spacing: 10) {
@@ -250,6 +261,7 @@ struct AutomationTestView: View {
                     Spacer(minLength: 0)
                     Button {
                         LearnedPatternStore.forget(shape: rule.shape)
+                        Task { await PatternSync.sync() }
                         learnedRaw = UserDefaults.standard.data(forKey: LearnedPatternStore.key) ?? Data()
                     } label: { Image(systemName: "xmark.circle") }
                     .foregroundStyle(Theme.textSecondary)
@@ -331,9 +343,8 @@ struct DryRun {
             return DryRun(verdict: "Menunggu notifikasi pasangannya", symbol: "link", tint: Theme.warning,
                           rows: [("Info", "Potongan transaksi GoPay ↔ Jago")])
         case let .transaction(parsed):
-            let shape = LearnedPatternStore.shape(provider: provider, title: input.title, body: body)
-            let p = LearnedPatternStore.load().apply(to: parsed, shape: shape,
-                                                     minimumConfidence: CaptureService.minimumConfidence)
+            let p = LearnedPatternStore.apply(to: parsed, provider: provider, title: input.title, body: body,
+                                              minimumConfidence: CaptureService.minimumConfidence)
             let currency = Currency.find(p.currencyCode)
             let category = Categorizer.category(merchant: p.merchant, text: input.fullText, direction: p.direction,
                                                 isTopUp: p.isTopUp)

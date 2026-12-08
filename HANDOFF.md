@@ -23,7 +23,7 @@ Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
 
 | Bagian | Status |
 |---|---|
-| SakuCore (logika murni) | ✅ 54 tes lolos (`cd SakuCore && swift test`) |
+| SakuCore (logika murni) | ✅ 55 tes lolos (`cd SakuCore && swift test`) |
 | App SwiftUI + SwiftData | ✅ build sukses; jalan di simulator dengan data demo (`-demo`) |
 | Simulator | 🟡 runtime iOS 27 terpasang (iPhone 15). Home + panel Valas + layout Tukar Valas terverifikasi; ketik nominal → Simpan belum terverifikasi (Mac 8 GB terlalu lambat, input keyboard tidak masuk) |
 | Figma | ✅ 6 layar + komponen; pengguna sedang meninjau |
@@ -284,3 +284,13 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   dengan sumber sama. Daftar + tombol lupakan di Uji Automation → "Format yang diingat". Juga: template blu
   "Transfer Rp X ke NAMA berhasil" (keluar) dan myBCA "You received … from X at Y category." (merchant = X).
   Rencana sinkron ke server victus via Tailscale Funnel menunggu: Tailscale di Mac offline & keputusan pengguna.
+- 2026-12-08 — **Server pola (victus).** `server/patterns/server.py` (Python stdlib + SQLite, port 8787 lokal,
+  systemd --user `saku-patterns.service`), dibuka lewat **Tailscale Funnel** → HP tidak perlu Tailscale.
+  Bearer key (`~/.config/saku-patterns/env` di victus), rate limit 60/menit/IP, tolak bentuk berisi angka.
+  `POST /v1/votes`, `POST /v1/forget`, `GET /v1/mine?device=` (pulih setelah pasang ulang), `GET /v1/patterns`
+  (format bersama: ≥ `SAKU_MIN_DEVICES`=2 perangkat & ≥80% setuju — cegah satu jawaban salah/iseng).
+  App: `PatternSync` (saat app aktif & setelah menjawab/menghapus), id perangkat acak; capture tetap pakai
+  salinan lokal (jawaban sendiri dulu, lalu format bersama). URL+kunci di `Saku/App/ServerSecrets.swift`
+  (gitignored; `verify.sh` membuat versi kosong = sinkron mati). Pasang: `./scripts/deploy-server.sh`.
+  Tes server: `cd server/patterns && python3 -m unittest test_server`.
+  Catatan: Wi-Fi 10.11.x.x memblokir Tailscale (control plane timeout, UDP mati) — deploy dari jaringan lain.

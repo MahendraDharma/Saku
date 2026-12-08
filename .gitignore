@@ -5,3 +5,8 @@ DerivedData/
 .swiftpm/
 xcuserdata/
 *.xcuserstate
+
+# Kunci server sinkron (lihat scripts/ServerSecrets.example.swift.txt)
+Saku/App/ServerSecrets.swift
+server/patterns/patterns.db
+__pycache__/
