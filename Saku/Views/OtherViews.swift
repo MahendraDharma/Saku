@@ -255,6 +255,14 @@ struct ShortcutsGuideView: View {
                         }
                     }
 
+                    if let profile = InstallExpiryReminders.profile {
+                        sectionLabel("Masa pasang app")
+                        Panel {
+                            note("clock", "Masa pasang berakhir \(InstallExpiry.dateText(profile.expirationDate)).")
+                            note("laptopcomputer.and.iphone", "Sebelum itu sambungkan iPhone ke Mac → Xcode → Run (▶) untuk memperpanjang 7 hari. Pengingat dikirim H-2, H-1 (09.00), dan 3 jam sebelum habis.")
+                        }
+                    }
+
                     sectionLabel("Penting")
                     Panel {
                         note("exclamationmark.triangle", "Selalu pilih variabel dari daftar, jangan mengetik teks “Notification” secara manual.")

@@ -14,9 +14,13 @@ struct SakuApp: App {
                     #endif
                     await PatternSync.sync()
                     await BillReminders.requestAuthorization()
+                    await InstallExpiryReminders.refresh()
                 }
                 .onChange(of: scenePhase) {
-                    if scenePhase == .active { Task { await PatternSync.sync() } }
+                    if scenePhase == .active {
+                        Task { await PatternSync.sync() }
+                        Task { await InstallExpiryReminders.refresh() }
+                    }
                 }
         }
         .modelContainer(AppModel.container)

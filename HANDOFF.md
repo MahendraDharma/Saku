@@ -23,11 +23,12 @@ Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
 
 | Bagian | Status |
 |---|---|
-| SakuCore (logika murni) | ✅ 55 tes lolos (`cd SakuCore && swift test`) |
+| SakuCore (logika murni) | ✅ 64 tes lolos (`cd SakuCore && swift test`) |
 | App SwiftUI + SwiftData | ✅ build sukses; jalan di simulator dengan data demo (`-demo`) |
 | Simulator | 🟡 runtime iOS 27 terpasang (iPhone 15). Home + panel Valas + layout Tukar Valas terverifikasi; ketik nominal → Simpan belum terverifikasi (Mac 8 GB terlalu lambat, input keyboard tidak masuk) |
 | Figma | ✅ 6 layar + komponen; pengguna sedang meninjau |
 | Desain Figma → SwiftUI | ✅ Keenam layar Figma (01–06) sudah diterapkan & dilihat di simulator. Belum diuji: ketukan tombol & isi nominal (simulator terlalu lambat) |
+| Pengingat masa pasang (profil 7 hari) | ✅ build & tes lolos; profil asli terbaca (habis Selasa 15 Des 2026 02.12). Belum terlihat di iPhone — perlu dipasang ulang sekali |
 | Uji di iPhone asli dengan notifikasi nyata | ❌ belum — **prioritas setelah simulator** |
 
 ## 3. Cara menjalankan
@@ -49,6 +50,7 @@ cd /Users/apple/Documents/Project/Saku && xcodebuild -project Saku.xcodeproj -sc
   ```
   Bila "No Accounts": profil mungkin tetap sudah dibuat — cek `~/Library/Developer/Xcode/UserData/Provisioning Profiles`
   lalu build ulang tanpa `-allowProvisioningUpdates`. App berhenti terbuka setelah profil kedaluwarsa → pasang ulang.
+  Saku membaca tanggal habisnya sendiri dari `embedded.mobileprovision` dan mengingatkan (lihat Log keputusan 2026-12-08 "Masa pasang").
 - `project.pbxproj` ditulis tangan (objectVersion 77, `PBXFileSystemSynchronizedRootGroup`): file baru di
   folder `Saku/` otomatis ikut ter-build, tidak perlu mendaftarkannya.
 - **Data demo (DEBUG):** launch argument `-demo` → `DemoData.seedIfRequested` (Saku/App/DemoData.swift)
@@ -79,13 +81,15 @@ Saku/
 │  ├─ Fingerprint.swift      FNV-1a; DuplicatePolicy (exact / possibleDuplicate / new)
 │  ├─ Categorizer.swift      kategori dari merchant (aturan berurutan, batas kata)
 │  ├─ TransferMatcher.swift  pasangkan 2 sisi transfer (arah berlawanan, akun beda, ≤15 mnt, biaya 0–2.500)
-│  └─ InstallmentPlanner.swift  jadwal cicilan bunga flat; sisa pembulatan di cicilan terakhir
+│  ├─ InstallmentPlanner.swift  jadwal cicilan bunga flat; sisa pembulatan di cicilan terakhir
+│  └─ InstallExpiry.swift    baca ExpirationDate dari embedded.mobileprovision; jadwal pengingat masa pasang
 ├─ Saku/
 │  ├─ Models/Models.swift    @Model Account(numberHints, currencyCode) · ExchangeRate(code, rupiahPerUnit) · LedgerEntry(fingerprint, textFingerprint, reference)
 │  │                         · Installment · PendingCapture(kind, parsedAmount, parsedMerchant, pairKey)
 │  ├─ Services/CaptureService.swift  alur otomatis (lihat §5) + confirm() untuk "Perlu Dicek"
 │  ├─ Services/PaymentService.swift  transfer, rencana cicilan, bayar, hapus pasangan transfer
 │  ├─ Services/BillReminders.swift   notifikasi lokal "installment-<id>-<hari>"
+│  ├─ Services/InstallExpiryReminders.swift  notifikasi "app-expiry-<yyyyMMddHHmm UTC>-<h2|h1|3h>"
 │  ├─ Intents/Intents.swift  CaptureNotificationIntent (Sumber, Isi, Judul, Subjudul, Tanggal), QuickLogIntent
 │  ├─ App/Theme.swift        token desain Figma (warna, radius, font nominal) + komponen bersama
 │  ├─ App/CardArt.swift      gambar kartu pilihan pengguna: potong ke rasio 85,6×54, JPEG ≤1200 px, cache
@@ -297,3 +301,12 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   port 443/8443 dan 10000 `/`, `/pf`, `/jlpt` milik layanan lain di victus — JANGAN diubah). Sinkron pertama
   dari iPhone sukses. App sinkron saat dibuka (`.task`) + saat kembali aktif.
   Catatan: Wi-Fi 10.11.x.x memblokir Tailscale (control plane timeout, UDP mati) — deploy dari jaringan lain.
+- 2026-12-08 — **Masa pasang (permintaan pengguna).** Personal Team → profil berlaku 7 hari, lalu app tak bisa dibuka.
+  `SakuCore/InstallExpiry.swift`: `ProvisioningProfile.parse(Data)` mencari potongan `<?xml … </plist>` di dalam
+  bungkus CMS lalu membaca `ExpirationDate` (+ `CreationDate`/`Name`/`TeamName`; sertifikat & UDID tidak dibaca);
+  `InstallExpiry.reminders` = H-2 & H-1 pukul 09.00 + 3 jam sebelum habis (yang lewat dibuang, maks. 3 → aman dari
+  batas 64 notifikasi). Tes memakai profil sintetis. App: `InstallExpiryReminders.refresh()` saat dibuka & kembali
+  aktif — hapus semua request berawalan `app-expiry-` yang tidak cocok dengan profil sekarang, jadwalkan ulang
+  (setelah pasang ulang pengingat lama hilang). Pengingat cicilan `installment-…` tidak disentuh. Home:
+  `InstallExpiryBanner` saat ≤ 2 hari (oranye), merah saat ≤ 6 jam/habis, berisi tanggal + cara pasang ulang.
+  Panduan (Pencatat Otomatis): bagian "Masa pasang app". Simulator/tanpa profil → fitur diam.

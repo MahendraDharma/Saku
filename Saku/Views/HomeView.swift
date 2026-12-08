@@ -30,6 +30,8 @@ struct HomeView: View {
                 VStack(spacing: 14) {
                     header
 
+                    InstallExpiryBanner()
+
                     if accounts.isEmpty { welcome }
 
                     SummaryPanel(assets: assets, liabilities: liabilities, rates: rates.table)
