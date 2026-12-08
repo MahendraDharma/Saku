@@ -29,10 +29,14 @@ ssh "$HOST" 'set -e
   loginctl show-user "$USER" -p Linger | grep -q yes || echo "! Agar tetap jalan setelah logout: sudo loginctl enable-linger $USER"
   sleep 1; curl -fsS http://127.0.0.1:'"$PORT"'/health && echo'
 
-echo "▶ Tailscale Funnel"
-if ! ssh "$HOST" "tailscale funnel --bg $PORT" ; then
-  echo "! Funnel belum bisa dinyalakan. Di $HOST jalankan:  sudo tailscale funnel --bg $PORT"
-  echo "  (dan aktifkan Funnel untuk tailnet di https://login.tailscale.com/admin/acls bila diminta)"
+# victus sudah memakai Funnel 443/8443 dan 10000 (/, /pf, /jlpt) untuk layanan lain —
+# Saku hanya MENAMBAH path /saku di port 10000, tidak mengubah yang lain.
+FUNNEL_PORT=10000
+FUNNEL_PATH=/saku
+echo "▶ Tailscale Funnel ($FUNNEL_PORT$FUNNEL_PATH)"
+if ! ssh "$HOST" "tailscale funnel --bg --https=$FUNNEL_PORT --set-path=$FUNNEL_PATH http://127.0.0.1:$PORT" ; then
+  echo "! Funnel belum bisa dinyalakan. Di $HOST jalankan:"
+  echo "  sudo tailscale funnel --bg --https=$FUNNEL_PORT --set-path=$FUNNEL_PATH http://127.0.0.1:$PORT"
 fi
 DNS=$(ssh "$HOST" "tailscale status --json" | python3 -c 'import sys,json;print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')
 KEY=$(ssh "$HOST" 'sed -n "s/^SAKU_API_KEY=//p" ~/.config/saku-patterns/env')
@@ -41,9 +45,9 @@ umask 077
 cat > Saku/App/ServerSecrets.swift <<SWIFT
 // Dibuat oleh scripts/deploy-server.sh — JANGAN di-commit (.gitignore).
 enum ServerSecrets {
-    static let baseURL = "https://$DNS"
+    static let baseURL = "https://$DNS:$FUNNEL_PORT$FUNNEL_PATH"
     static let apiKey = "$KEY"
 }
 SWIFT
-echo "✓ Server: https://$DNS  (kunci ditulis ke Saku/App/ServerSecrets.swift)"
-echo "  Cek dari luar: curl https://$DNS/health"
+echo "✓ Server: https://$DNS:$FUNNEL_PORT$FUNNEL_PATH  (kunci ditulis ke Saku/App/ServerSecrets.swift)"
+echo "  Cek dari luar: curl https://$DNS:$FUNNEL_PORT$FUNNEL_PATH/health"

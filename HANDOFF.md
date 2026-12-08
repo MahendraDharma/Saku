@@ -293,4 +293,7 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   salinan lokal (jawaban sendiri dulu, lalu format bersama). URL+kunci di `Saku/App/ServerSecrets.swift`
   (gitignored; `verify.sh` membuat versi kosong = sinkron mati). Pasang: `./scripts/deploy-server.sh`.
   Tes server: `cd server/patterns && python3 -m unittest test_server`.
+  **Terpasang 2026-12-08** di `https://victus.tail05ccdb.ts.net:10000/saku` (path baru di Funnel port 10000;
+  port 443/8443 dan 10000 `/`, `/pf`, `/jlpt` milik layanan lain di victus — JANGAN diubah). Sinkron pertama
+  dari iPhone sukses. App sinkron saat dibuka (`.task`) + saat kembali aktif.
   Catatan: Wi-Fi 10.11.x.x memblokir Tailscale (control plane timeout, UDP mati) — deploy dari jaringan lain.

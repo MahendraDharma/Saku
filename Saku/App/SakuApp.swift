@@ -12,6 +12,7 @@ struct SakuApp: App {
                     #if DEBUG
                     DemoData.seedIfRequested(AppModel.container.mainContext)
                     #endif
+                    await PatternSync.sync()
                     await BillReminders.requestAuthorization()
                 }
                 .onChange(of: scenePhase) {
