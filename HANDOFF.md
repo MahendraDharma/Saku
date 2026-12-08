@@ -23,7 +23,7 @@ Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
 
 | Bagian | Status |
 |---|---|
-| SakuCore (logika murni) | ✅ 45 tes lolos (`cd SakuCore && swift test`) |
+| SakuCore (logika murni) | ✅ 48 tes lolos (`cd SakuCore && swift test`) |
 | App SwiftUI + SwiftData | ✅ build sukses; jalan di simulator dengan data demo (`-demo`) |
 | Simulator | 🟡 runtime iOS 27 terpasang (iPhone 15). Home + panel Valas + layout Tukar Valas terverifikasi; ketik nominal → Simpan belum terverifikasi (Mac 8 GB terlalu lambat, input keyboard tidak masuk) |
 | Figma | ✅ 6 layar + komponen; pengguna sedang meninjau |
@@ -272,3 +272,8 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   Layar `AutomationTestView` (Home → chip, menu ⋯ → Uji automation, atau Panduan): Tes langsung (tunggu panggilan
   berikutnya setelah "Mulai tes"), status per sumber, riwayat 10 terakhir, dan "Uji teks notifikasi" (parse tanpa
   menyimpan, menunjukkan akan tercatat / Perlu Dicek / diabaikan).
+- 2026-12-08 — Laporan "automation blu tidak jalan". Data iPhone dibaca via `devicectl device copy from
+  --domain-type appDataContainer` (hanya baca): akun blu ada (provider blu), parser blu benar (tes `BluTests`),
+  tapi riwayat automation **tidak punya satu pun run blu** sementara myBCA jalan 2× → masalah di automation
+  Shortcuts blu (pemicu/Run Immediately/action), bukan di Saku. Sekalian: sampel asli myBCA "You received IDR
+  200,360.00 at Miscellaneous category." — akhiran " category" dibuang, Miscellaneous/Others → tanpa merchant.

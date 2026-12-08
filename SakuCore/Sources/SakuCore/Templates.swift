@@ -119,11 +119,17 @@ enum Templates {
     }
 
     /// Financial Diary memakai label kategori berbahasa Inggris, bukan nama toko.
-    static func bcaDiaryMerchant(_ raw: String) -> String {
-        let name = raw.trimmingCharacters(in: .whitespaces)
+    /// myBCA Financial Diary menyebut kategori, bukan selalu merchant:
+    /// "at Account Transfer", "at Miscellaneous category" (contoh asli 2026-12-08).
+    static func bcaDiaryMerchant(_ raw: String) -> String? {
+        var name = raw.trimmingCharacters(in: .whitespaces)
+        if let r = name.range(of: #"\s+category$"#, options: [.regularExpression, .caseInsensitive]) {
+            name.removeSubrange(r)
+        }
         switch name.lowercased() {
         case "account transfer": return "Transfer keluar"
         case "incoming transfer": return "Transfer masuk"
+        case "miscellaneous", "others", "other", "uncategorized", "": return nil
         default: return name
         }
     }

@@ -190,10 +190,39 @@ import Testing
         #expect(p.merchant == "Indomaret")
     }
 
+    // Contoh asli (2026-12-08): kategori "Miscellaneous" bukan nama merchant.
+    @Test func receivedMiscellaneousCategory() throws {
+        let p = try #require(NotificationParser.parse(
+            title: "Financial Diary", body: "You received IDR 200,360.00 at Miscellaneous category.", provider: .bca))
+        #expect(p.amount == 200_360)
+        #expect(p.direction == .income)
+        #expect(p.merchant == nil)
+        #expect(p.template == "mybca.diary.received")
+    }
+
+    @Test func spentNamedCategoryDropsSuffix() throws {
+        let p = try #require(NotificationParser.parse(
+            title: "Financial Diary", body: "You spent IDR 30,000.00 at Food & Beverage category.", provider: .bca))
+        #expect(p.merchant == "Food & Beverage")
+    }
+
     @Test func genericSpentKeywordIsExpense() throws {
         let p = try #require(NotificationParser.parse(
             title: nil, body: "You spent Rp12.000 on coffee", provider: .other))
         #expect(p.direction == .expense)
+        #expect(p.confidence >= 0.6)
+    }
+}
+
+@Suite struct BluTests {
+    // Contoh asli dari iPhone pengguna (2026-12-08), app blu.
+    @Test func incomingFunds() throws {
+        let p = try #require(NotificationParser.parse(
+            title: "Kamu Menerima Dana Nih!",
+            body: "Hore! Ada dana masuk Rp 200.000 dari FLIPTECH LENTERA INSPIRASI PERTIWI PT", provider: .blu))
+        #expect(p.amount == 200_000)
+        #expect(p.direction == .income)
+        #expect(p.merchant == "FLIPTECH LENTERA INSPIRASI PERTIWI PT")
         #expect(p.confidence >= 0.6)
     }
 }
