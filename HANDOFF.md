@@ -23,7 +23,7 @@ Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
 
 | Bagian | Status |
 |---|---|
-| SakuCore (logika murni) | ✅ 48 tes lolos (`cd SakuCore && swift test`) |
+| SakuCore (logika murni) | ✅ 54 tes lolos (`cd SakuCore && swift test`) |
 | App SwiftUI + SwiftData | ✅ build sukses; jalan di simulator dengan data demo (`-demo`) |
 | Simulator | 🟡 runtime iOS 27 terpasang (iPhone 15). Home + panel Valas + layout Tukar Valas terverifikasi; ketik nominal → Simpan belum terverifikasi (Mac 8 GB terlalu lambat, input keyboard tidak masuk) |
 | Figma | ✅ 6 layar + komponen; pengguna sedang meninjau |
@@ -277,3 +277,10 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   tapi riwayat automation **tidak punya satu pun run blu** sementara myBCA jalan 2× → masalah di automation
   Shortcuts blu (pemicu/Run Immediately/action), bukan di Saku. Sekalian: sampel asli myBCA "You received IDR
   200,360.00 at Miscellaneous category." — akhiran " category" dibuang, Miscellaneous/Others → tanpa merchant.
+- 2026-12-08 — **Ingat jawaban masuk/keluar.** Pilihan Pemasukan/Pengeluaran di Perlu Dicek (item `.review`) disimpan
+  sebagai *bentuk* notifikasi (`NotificationShape`: nominal → `<rp>`, angka/sensor/HURUF BESAR → `<nama>`) di
+  UserDefaults `learnedPatterns` (`LearnedPatternStore`, maks. 300). `CaptureService` memakai ingatan hanya bila
+  keyakinan parser < 0.6 (hasil 0.85, template "learned"); jawaban terbaru menang; cocok persis atau Jaccard ≥ 0.85
+  dengan sumber sama. Daftar + tombol lupakan di Uji Automation → "Format yang diingat". Juga: template blu
+  "Transfer Rp X ke NAMA berhasil" (keluar) dan myBCA "You received … from X at Y category." (merchant = X).
+  Rencana sinkron ke server victus via Tailscale Funnel menunggu: Tailscale di Mac offline & keputusan pengguna.

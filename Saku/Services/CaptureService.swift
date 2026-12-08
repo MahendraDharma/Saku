@@ -102,7 +102,9 @@ struct CaptureService {
             result = ParsedNotification(amount: paired.amount, direction: .expense, merchant: paired.merchant,
                                         confidence: 0.9, template: "gopay+jago")
         case let .transaction(t):
-            result = t
+            // Format yang arahnya pernah dijawab pengguna di "Perlu dicek" → pakai jawaban itu.
+            let shape = LearnedPatternStore.shape(provider: input.provider, title: input.title, body: input.body)
+            result = LearnedPatternStore.load().apply(to: t, shape: shape, minimumConfidence: Self.minimumConfidence)
         }
 
         if verdict == .possibleDuplicate {
@@ -176,6 +178,10 @@ struct CaptureService {
             return .needsReview("Belum ada akun \(item.provider.displayName).")
         }
         let dir = direction ?? item.parsedDirection ?? .expense
+        // Pengguna memilih arah sendiri → ingat untuk notifikasi berformat sama berikutnya.
+        if item.kind == .review, let direction {
+            LearnedPatternStore.learn(provider: item.provider, title: item.title, body: item.body, direction: direction)
+        }
         let merchant = item.parsedMerchant ?? NotificationParser.extractMerchant(from: item.body)
         let result = ParsedNotification(amount: amount, direction: dir, merchant: merchant, confidence: 1)
         let entry = record(result, on: account, date: item.receivedAt, rawText: item.fullText,

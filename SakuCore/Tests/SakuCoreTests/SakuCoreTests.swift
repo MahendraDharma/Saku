@@ -270,3 +270,70 @@ import Testing
         #expect(AutomationLog.decode(nil) == AutomationLog())
     }
 }
+
+@Suite struct LearnedPatternTests {
+    let sentTitle = "Kamu Berhasil Mengirimkan Dana!"
+
+    @Test func shapeHidesAmountNameAndNumbers() {
+        let a = NotificationShape.make(provider: .blu, title: sentTitle,
+                                       body: "Transfer Rp 5.000 ke MAHENDRA DHARMA PUTRA berhasil")
+        let b = NotificationShape.make(provider: .blu, title: sentTitle,
+                                       body: "Transfer Rp 1.250.000 ke BUDI SANTOSO berhasil")
+        #expect(a == b)
+        #expect(a == "blu | kamu berhasil mengirimkan dana! | transfer <rp> ke <nama> berhasil")
+        #expect(!a.contains("5.000") && !a.contains("mahendra"))
+        let masked = NotificationShape.make(provider: .bca, title: "Financial Diary",
+            body: "You received IDR 5,000.00 from Mahe**ra ***rma *u at Account Transfer category.")
+        #expect(masked == "bca | financial diary | you received <rp> from <nama> at account transfer category.")
+    }
+
+    @Test func otpDigitsNeverStored() {
+        let s = NotificationShape.make(provider: .bca, title: nil, body: "Kode OTP 482913 jangan diberikan")
+        #expect(!s.contains("482913"))
+    }
+
+    @Test func learnsAndAppliesOnlyWhenUnsure() {
+        var memory = LearnedPatterns()
+        let shape = NotificationShape.make(provider: .other, title: "Info", body: "Mutasi Rp 10.000 ke ABC")
+        memory.learn(shape: shape, direction: .expense)
+        let unsure = ParsedNotification(amount: 10_000, direction: .income, merchant: nil, confidence: 0.4)
+        let applied = memory.apply(to: unsure, shape: shape, minimumConfidence: 0.6)
+        #expect(applied.direction == .expense)
+        #expect(applied.confidence >= 0.6)
+        #expect(applied.template == "learned")
+        let sure = ParsedNotification(amount: 10_000, direction: .income, merchant: nil, confidence: 0.9)
+        #expect(memory.apply(to: sure, shape: shape, minimumConfidence: 0.6).direction == .income)
+    }
+
+    @Test func latestAnswerWinsAndOtherProvidersIgnored() {
+        var memory = LearnedPatterns()
+        let shape = NotificationShape.make(provider: .bni, title: nil, body: "Dana Rp 1 ke ABC")
+        memory.learn(shape: shape, direction: .expense)
+        memory.learn(shape: shape, direction: .income)
+        #expect(memory.direction(for: shape) == .income)
+        #expect(memory.rules.count == 1)
+        let other = NotificationShape.make(provider: .bri, title: nil, body: "Dana Rp 1 ke ABC")
+        #expect(memory.direction(for: other) == nil)
+        let round = LearnedPatterns.decode(memory.encoded())
+        #expect(round == memory)
+    }
+}
+
+@Suite struct BluSentAndBCAFromTests {
+    @Test func bluSent() throws {
+        let p = try #require(NotificationParser.parse(title: "Kamu Berhasil Mengirimkan Dana!",
+            body: "Transfer Rp 5.000 ke MAHENDRA DHARMA PUTRA berhasil", provider: .blu))
+        #expect(p.amount == 5_000)
+        #expect(p.direction == .expense)
+        #expect(p.merchant == "MAHENDRA DHARMA PUTRA")
+        #expect(p.confidence >= 0.9)
+    }
+
+    @Test func bcaReceivedFrom() throws {
+        let p = try #require(NotificationParser.parse(title: "Financial Diary",
+            body: "You received IDR 5,000.00 from Mahe**ra ***rma *u at Account Transfer category.", provider: .bca))
+        #expect(p.amount == 5_000)
+        #expect(p.direction == .income)
+        #expect(p.merchant == "Mahe**ra ***rma *u")
+    }
+}

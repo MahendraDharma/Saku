@@ -51,12 +51,29 @@ enum Templates {
                     amount: amount, direction: .expense, merchant: bcaDiaryMerchant(g[1]),
                     confidence: 0.95, template: "mybca.diary.spent"))
             }
+            // "You received IDR 5,000.00 from Mahe**ra ***rma *u at Account Transfer category." (asli)
+            if let g = captures(#"you\s+(?:received|earned|got)\s+(?:IDR|Rp\.?)\s?([\d.,]+?)\s+from\s+(.+?)\s+at\s+(.+?)\.?$"#, in: all),
+               let amount = AmountParser.parseNumber(g[0]), amount > 0 {
+                return .transaction(ParsedNotification(
+                    amount: amount, direction: .income, merchant: g[1].trimmingCharacters(in: .whitespaces),
+                    confidence: 0.9, template: "mybca.diary.received"))
+            }
             if let g = captures(#"you\s+(?:received|earned|got)\s+(?:IDR|Rp\.?)\s?([\d.,]+?)\s+(?:from|at)\s+(.+?)\.?$"#, in: all),
                let amount = AmountParser.parseNumber(g[0]), amount > 0 {
                 return .transaction(ParsedNotification(
                     amount: amount, direction: .income, merchant: bcaDiaryMerchant(g[1]),
                     confidence: 0.9, template: "mybca.diary.received"))
             }
+        }
+
+        // blu (contoh asli 2026-12-08):
+        // "Kamu Berhasil Mengirimkan Dana!" / "Transfer Rp 5.000 ke MAHENDRA DHARMA PUTRA berhasil" → keluar.
+        // "Kamu Menerima Dana Nih!" / "Hore! Ada dana masuk Rp 200.000 dari X" → masuk (parser generik sudah benar).
+        if p == .blu,
+           let g = captures(#"transfer\s+Rp\.?\s?([\d.]+(?:,\d+)?)\s+ke\s+(.+?)\s+berhasil"#, in: all),
+           let amount = AmountParser.parseNumber(g[0]), amount > 0 {
+            return .transaction(ParsedNotification(amount: amount, direction: .expense, merchant: g[1],
+                                                   confidence: 0.95, template: "blu.kirim"))
         }
 
         if p == .bri {

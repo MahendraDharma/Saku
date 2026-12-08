@@ -61,6 +61,7 @@ struct AutomationTestView: View {
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @AppStorage(AutomationMonitor.key) private var raw = Data()
     @AppStorage(AutomationMonitor.testStartKey) private var testStart: Double = 0
+    @AppStorage(LearnedPatternStore.key) private var learnedRaw = Data()
     @State private var testProvider: Provider?
     @State private var tick = Date.now
 
@@ -100,6 +101,9 @@ struct AutomationTestView: View {
 
                 sectionLabel("Uji teks notifikasi")
                 dryRunPanel
+
+                sectionLabel("Format yang diingat")
+                learnedPanel
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 40)
@@ -224,6 +228,37 @@ struct AutomationTestView: View {
         }
     }
 
+    // MARK: Format yang diingat
+
+    private var learnedPanel: some View {
+        let rules = LearnedPatterns.decode(learnedRaw).rules.sorted { $0.updatedAt > $1.updatedAt }
+        return Panel {
+            Text("Saat Anda memilih Pemasukan/Pengeluaran di Perlu Dicek, Saku mengingat format notifikasinya. Notifikasi berformat sama berikutnya langsung tercatat. Yang disimpan hanya formatnya — nominal, nama, dan angka diganti penanda.")
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+            if rules.isEmpty {
+                Text("Belum ada format yang diingat.").font(.subheadline).foregroundStyle(Theme.textSecondary)
+            }
+            ForEach(rules, id: \.shape) { rule in
+                ThemeDivider()
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: rule.direction == .income ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
+                        .foregroundStyle(rule.direction == .income ? Theme.positive : .white)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(rule.direction == .income ? "Uang masuk" : "Uang keluar").font(.subheadline.weight(.semibold))
+                        Text(rule.shape).font(.caption.monospaced()).foregroundStyle(Theme.textSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    Button {
+                        LearnedPatternStore.forget(shape: rule.shape)
+                        learnedRaw = UserDefaults.standard.data(forKey: LearnedPatternStore.key) ?? Data()
+                    } label: { Image(systemName: "xmark.circle") }
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityLabel("Lupakan format ini")
+                }
+            }
+        }
+    }
+
     // MARK: Uji teks (tanpa menyimpan)
 
     private var dryRunPanel: some View {
@@ -295,7 +330,10 @@ struct DryRun {
         case .fragment:
             return DryRun(verdict: "Menunggu notifikasi pasangannya", symbol: "link", tint: Theme.warning,
                           rows: [("Info", "Potongan transaksi GoPay ↔ Jago")])
-        case let .transaction(p):
+        case let .transaction(parsed):
+            let shape = LearnedPatternStore.shape(provider: provider, title: input.title, body: body)
+            let p = LearnedPatternStore.load().apply(to: parsed, shape: shape,
+                                                     minimumConfidence: CaptureService.minimumConfidence)
             let currency = Currency.find(p.currencyCode)
             let category = Categorizer.category(merchant: p.merchant, text: input.fullText, direction: p.direction,
                                                 isTopUp: p.isTopUp)
