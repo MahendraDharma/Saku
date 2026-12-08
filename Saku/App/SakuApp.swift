@@ -6,7 +6,7 @@ struct SakuApp: App {
     @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {
         WindowGroup {
-            HomeView()
+            RootView()
                 .preferredColorScheme(.dark)
                 .task {
                     #if DEBUG

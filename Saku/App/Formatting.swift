@@ -119,3 +119,63 @@ extension Date {
         }
     }
 }
+
+/// Papan angka untuk nominal (layar Tambah transaksi). Mengetik digit menggeser satuan terkecil:
+/// Rupiah → rupiah bulat (+ tombol "000"); valas → sen (1·2·5·0 = 12,50).
+struct AmountKeypad: View {
+    @Binding var minor: Int64
+    var currency: Currency = .idr
+    var canSave: Bool
+    var onSave: () -> Void
+
+    private static let maxMinor: Int64 = 999_999_999_999
+
+    var body: some View {
+        let zeros = currency.fractionDigits > 0 ? "00" : "000"
+        VStack(spacing: 6) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                ForEach(["1", "2", "3", "4", "5", "6", "7", "8", "9", zeros, "0", "⌫"], id: \.self) { key in
+                    Button { press(key) } label: {
+                        Group {
+                            if key == "⌫" { Image(systemName: "delete.left") } else { Text(key) }
+                        }
+                        .font(.system(.title2, design: .rounded).weight(.medium))
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(KeyStyle())
+                    .accessibilityLabel(key == "⌫" ? "Hapus angka" : key)
+                }
+            }
+            Button(action: onSave) { Text("Simpan").frame(maxWidth: .infinity) }
+                .buttonStyle(.sakuPrimary)
+                .disabled(!canSave)
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .background(Color(hex: 0x0C0D11))
+        .overlay(alignment: .top) { Rectangle().fill(Theme.border).frame(height: 1) }
+        .sensoryFeedback(.impact(weight: .light), trigger: minor)
+    }
+
+    private func press(_ key: String) {
+        switch key {
+        case "⌫": minor /= 10
+        case "000", "00":
+            let next = minor * (key == "000" ? 1000 : 100)
+            if minor > 0, next <= Self.maxMinor { minor = next }
+        default:
+            guard let d = Int64(key) else { return }
+            let next = minor * 10 + d
+            if next <= Self.maxMinor { minor = next }
+        }
+    }
+
+    private struct KeyStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+        }
+    }
+}

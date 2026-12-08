@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saku — usulan UI/UX v2</title>
+<style>
+  :root {
+    --bg: #000; --surface: #121318; --surface2: #1c1e26; --elevated: #262935; --border: rgba(255,255,255,.08);
+    --text: #f5f6f8; --text2: #a3a8b5; --brand: #6d6af0; --brandText: #9b99ff;
+    --income: #34d399; --warning: #fbbf24; --danger: #f87171;
+    --c1: #60a5fa; --c2: #a78bfa; --c3: #f472b6; --c4: #fbbf24;
+    --r-s: 12px; --r-m: 16px; --r-l: 24px;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0b0b0f; color: var(--text); padding: 32px 24px 60px; }
+  header.page { max-width: 2140px; margin: 0 auto 28px; }
+  header.page h1 { font-size: 28px; letter-spacing: -.02em; }
+  header.page p { color: var(--text2); margin-top: 6px; font-size: 15px; max-width: 900px; line-height: 1.5; }
+  .row { display: flex; gap: 36px; flex-wrap: wrap; justify-content: center; max-width: 2140px; margin: 0 auto; }
+  .shot { display: grid; gap: 12px; justify-items: center; }
+  .shot > h2 { font-size: 15px; color: var(--text2); font-weight: 600; }
+  .shot > ul { width: 390px; color: var(--text2); font-size: 13px; line-height: 1.55; padding-left: 18px; }
+  .phone { width: 390px; height: 844px; border-radius: 54px; background: var(--bg); position: relative; overflow: hidden;
+    box-shadow: 0 0 0 10px #1a1a1f, 0 0 0 11px #2a2a31, 0 30px 80px rgba(0,0,0,.6); }
+  .status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 14px 34px 0; font-weight: 600; font-size: 16px; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 124px; height: 36px; border-radius: 20px; background: #000; z-index: 9; }
+  .scroll { position: absolute; inset: 54px 0 0 0; overflow: hidden; padding: 6px 16px 140px; }
+  .rounded { font-family: "SF Pro Rounded", ui-rounded, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  .ic { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .muted { color: var(--text2); }
+  .small { font-size: 13px; }
+  .tiny { font-size: 12px; }
+  .in { color: var(--income); }
+  .warn { color: var(--warning); }
+  .bad { color: var(--danger); }
+
+  /* header */
+  .top { display: flex; align-items: center; gap: 10px; margin: 4px 0 16px; }
+  .top h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(52,211,153,.14); color: var(--income); }
+  .pill .ic { width: 14px; height: 14px; }
+  .circle { width: 44px; height: 44px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; border: 1px solid var(--border); }
+
+  /* cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-l); padding: 16px; margin-bottom: 16px; }
+  .hero { background: radial-gradient(120% 140% at 100% 0%, rgba(109,106,240,.35), transparent 55%), var(--surface); padding: 20px; }
+  .hero .label { display: flex; justify-content: space-between; align-items: center; }
+  .amount-xl { font-size: 38px; font-weight: 700; letter-spacing: -.02em; margin: 6px 0 2px; }
+  .delta { font-size: 13px; }
+  .bar { height: 8px; border-radius: 99px; background: var(--elevated); overflow: hidden; margin: 16px 0 8px; display: flex; }
+  .bar span { display: block; height: 100%; }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .split > div { background: var(--surface2); border-radius: var(--r-m); padding: 12px; }
+  .split b { display: block; font-size: 17px; margin-top: 2px; }
+
+  .section-title { display: flex; justify-content: space-between; align-items: baseline; margin: 24px 2px 10px; }
+  .section-title h3 { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .section-title a { color: var(--brandText); font-size: 15px; text-decoration: none; }
+
+  .review { border-color: rgba(251,191,36,.35); background: linear-gradient(180deg, rgba(251,191,36,.10), rgba(251,191,36,.02) 60%), var(--surface); }
+  .review-head { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--warning); font-size: 15px; }
+  .review-item { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 12px 0 4px; }
+  .actions2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .btn { height: 44px; border-radius: 999px; border: 0; font: inherit; font-weight: 600; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--text); background: var(--surface2); }
+  .btn.primary { background: var(--brand); color: #fff; }
+  .btn.in { background: rgba(52,211,153,.16); color: var(--income); }
+  .btn.out { background: var(--elevated); color: var(--text); }
+  .btn .ic { width: 18px; height: 18px; }
+
+  .quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .quick div { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-m); padding: 12px 8px; display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 500; min-height: 72px; }
+  .quick .ic { color: var(--brandText); width: 22px; height: 22px; }
+
+  .avatar { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; }
+  .cat { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface2); }
+  .list .item { display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; }
+  .list .item + .item { border-top: 1px solid var(--border); }
+  .list .item b { font-size: 15px; font-weight: 600; display: block; }
+  .list .num { font-weight: 600; font-size: 16px; text-align: right; }
+  .group-label { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .04em; margin: 4px 2px 0; }
+
+  .cats .c { display: grid; grid-template-columns: 92px 1fr 88px; gap: 10px; align-items: center; font-size: 13px; padding: 6px 0; }
+  .cats .track { height: 10px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+  .cats .track span { display: block; height: 100%; border-radius: 99px; }
+  .cats .v { text-align: right; font-weight: 600; }
+
+  /* tab bar */
+  .tabbar { position: absolute; left: 12px; right: 12px; bottom: 22px; height: 70px; border-radius: 30px; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+    background: rgba(28,30,38,.72); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,.1); z-index: 5; }
+  .tab { display: grid; justify-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: var(--text2); }
+  .tab .ic { width: 23px; height: 23px; }
+  .tab.active { color: var(--brandText); }
+  .tab.plus span { width: 52px; height: 52px; border-radius: 50%; background: var(--brand); display: grid; place-items: center; color: #fff; box-shadow: 0 8px 24px rgba(109,106,240,.5); }
+  .tab.plus .ic { width: 26px; height: 26px; stroke-width: 2.5; }
+  .home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: #fff; opacity: .9; z-index: 6; }
+  .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 140px; background: linear-gradient(transparent, #000 70%); z-index: 4; pointer-events: none; }
+
+  /* aktivitas */
+  .search { height: 44px; border-radius: var(--r-s); background: var(--surface); border: 1px solid var(--border); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--text2); font-size: 16px; margin-bottom: 12px; }
+  .chips { display: flex; gap: 8px; margin-bottom: 16px; overflow: hidden; }
+  .chip { height: 34px; padding: 0 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; white-space: nowrap; }
+  .chip.on { background: var(--text); color: #000; border-color: transparent; }
+  .day { display: flex; justify-content: space-between; margin: 18px 2px 6px; font-size: 13px; font-weight: 600; color: var(--text2); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface); border-radius: var(--r-s); padding: 3px; margin-bottom: 14px; border: 1px solid var(--border); }
+  .seg div { height: 36px; display: grid; place-items: center; border-radius: 9px; font-weight: 600; font-size: 14px; color: var(--text2); }
+  .seg .on { background: var(--elevated); color: var(--text); }
+
+  /* perlu dicek */
+  .navbar { display: flex; align-items: center; gap: 8px; height: 44px; margin-bottom: 6px; color: var(--brandText); font-size: 17px; }
+  .title2 { font-size: 28px; font-weight: 700; margin-bottom: 4px; letter-spacing: -.01em; }
+  .notif { background: var(--surface2); border-radius: var(--r-m); padding: 12px; font-size: 14px; line-height: 1.45; margin: 12px 0; }
+  .notif .src { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+  .q { font-weight: 600; font-size: 16px; margin: 14px 0 10px; }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .choice div { border-radius: var(--r-m); border: 2px solid var(--border); padding: 14px; display: grid; gap: 4px; background: var(--surface2); }
+  .choice .sel { border-color: var(--income); background: rgba(52,211,153,.08); }
+  .choice b { font-size: 16px; display: flex; align-items: center; gap: 6px; }
+  .toggle { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0 2px; }
+  .sw { width: 51px; height: 31px; border-radius: 99px; background: var(--income); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; right: 2px; top: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; }
+  .field { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--border); font-size: 15px; }
+  .stick { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 16px 30px; background: linear-gradient(transparent, #000 22%); display: grid; gap: 10px; z-index: 5; }
+  .btn.big { height: 52px; font-size: 17px; }
+
+  /* tambah */
+  .sheet-top { display: flex; justify-content: space-between; align-items: center; height: 52px; font-size: 17px; }
+  .grabber { width: 36px; height: 5px; border-radius: 3px; background: var(--elevated); margin: 6px auto 6px; }
+  .amount-entry { text-align: center; margin: 18px 0 6px; }
+  .amount-entry .v { font-size: 56px; font-weight: 700; letter-spacing: -.03em; }
+  .amount-entry .v small { font-size: 28px; color: var(--text2); margin-right: 6px; font-weight: 600; }
+  .caret { display: inline-block; width: 3px; height: 50px; background: var(--brandText); vertical-align: -6px; margin-left: 4px; border-radius: 2px; }
+  .catgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+  .catgrid div { display: grid; justify-items: center; gap: 6px; font-size: 12px; padding: 10px 0; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--border); }
+  .catgrid .on { border-color: var(--brandText); background: rgba(109,106,240,.14); }
+  .keypad { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 8px 30px; background: #0c0d11; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border-top: 1px solid var(--border); }
+  .keypad div { height: 50px; border-radius: 12px; background: var(--surface2); display: grid; place-items: center; font-size: 24px; font-weight: 500; }
+  .keypad .save { grid-column: span 3; background: var(--brand); color: #fff; font-size: 17px; font-weight: 600; }
+
+  /* kartu ala Wallet */
+  .wallet { display: grid; margin-bottom: 8px; }
+  .wcard { --c: #0060af; position: relative; height: 64px; border-radius: 22px 22px 0 0; overflow: visible; }
+  .wcard > div { position: absolute; inset: 0 0 auto 0; height: 226px; border-radius: 22px; padding: 18px 20px; color: #fff; overflow: hidden;
+    background: radial-gradient(260px 260px at 110% -20%, rgba(255,255,255,.16), transparent 60%), radial-gradient(180px 180px at -10% 120%, rgba(255,255,255,.08), transparent 60%),
+      linear-gradient(135deg, var(--c), color-mix(in srgb, var(--c) 55%, #000));
+    border: 1px solid rgba(255,255,255,.10); box-shadow: 0 -6px 16px rgba(0,0,0,.45); display: flex; flex-direction: column; }
+  .wcard.last { height: 226px; }
+  .wcard.collapsed { height: 64px; }
+  .wcard.collapsed > div { height: 64px; }
+  .wcard .h { display: flex; justify-content: space-between; align-items: flex-start; }
+  .wcard .prov { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .wcard .kind { font-size: 12px; opacity: .8; margin-top: 2px; }
+  .wcard .chipb { background: rgba(0,0,0,.45); padding: 5px 10px; border-radius: 99px; font-size: 14px; font-weight: 600; backdrop-filter: blur(8px); }
+  .wcard .f { margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  .wcard .nm { font-size: 17px; font-weight: 600; }
+  .wcard .meta { font-size: 12px; opacity: .85; text-align: right; }
+  .wcard .lim { height: 6px; border-radius: 99px; background: rgba(0,0,0,.35); overflow: hidden; margin-top: 6px; width: 140px; }
+  .wcard .lim span { display: block; height: 100%; background: #fff; border-radius: 99px; }
+  .wcard .sim { width: 38px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, rgba(255,255,255,.55), rgba(255,255,255,.2)); margin-top: 18px; }
+
+  /* tumpukan interaktif (JS) */
+  .wallet.live { position: relative; display: block; touch-action: pan-x; user-select: none; -webkit-user-select: none; }
+  .wallet.live .wcard { position: absolute; left: 0; right: 0; top: 0; height: 226px; cursor: grab;
+    transition: transform .32s cubic-bezier(.2,.8,.2,1); will-change: transform; }
+  .wallet.live .wcard.dragging { transition: none; cursor: grabbing; }
+  .wallet.live .wcard.front > div { box-shadow: 0 -6px 16px rgba(0,0,0,.45), 0 18px 40px rgba(0,0,0,.5); }
+  .hint { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--text2); margin: -2px 0 10px; }
+  @media (prefers-reduced-motion: reduce) { .wallet.live .wcard { transition: none; } }
+  .tokens { max-width: 2140px; margin: 48px auto 0; display: grid; gap: 14px; }
+  .tokens h2 { font-size: 20px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sw2 { width: 150px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); background: var(--surface); font-size: 12px; }
+  .sw2 i { display: block; height: 56px; }
+  .sw2 div { padding: 8px 10px; }
+  .sw2 b { display: block; font-size: 13px; }
+  .compare { max-width: 1100px; color: var(--text2); font-size: 14px; line-height: 1.6; }
+  .compare td, .compare th { padding: 8px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  .compare th { color: var(--text); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+    <symbol id="tray" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+    <symbol id="swap" viewBox="0 0 24 24"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="trend" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
+    <symbol id="up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 7H6"/></symbol>
+    <symbol id="food" viewBox="0 0 24 24"><path d="M4 3v8a3 3 0 0 0 3 3v7M7 3v6M10 3v8a3 3 0 0 1-3 3M17 21V3c-2 0-4 2-4 6v5h4"/></symbol>
+    <symbol id="car" viewBox="0 0 24 24"><path d="M5 17h14M3 17v-4l2-6h14l2 6v4a1 1 0 0 1-1 1h-1M4 18H3"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+    <symbol id="bolt2" viewBox="0 0 24 24"><path d="M9 2v4M15 2v4M6 6h12v4a6 6 0 0 1-12 0zM12 16v6"/></symbol>
+    <symbol id="wallet" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2z"/><path d="M16 14.5h.01"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="brain" viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 0-4 4v1a3 3 0 0 0-2 5 3 3 0 0 0 2 5 4 4 0 0 0 4 3V3zM12 3a4 4 0 0 1 4 4v1a3 3 0 0 1 2 5 3 3 0 0 1-2 5 4 4 0 0 1-4 3"/></symbol>
+    <symbol id="filter" viewBox="0 0 24 24"><path d="M3 5h18M6 12h12M10 19h4"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8S10 3 7.5 4.5 9 8 12 8zm0 0s2-5 4.5-3.5S15 8 12 8z"/></symbol>
+    <symbol id="more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  </defs>
+</svg>
+
+<header class="page">
+  <h1>Saku — usulan UI/UX v2</h1>
+  <p>Disusun dengan skill <b>ui-ux-pro-max</b>: gaya <i>Dark OLED + minimalis</i>, kaca hanya untuk elemen melayang,
+  ungu merek tetap, kartu ala Apple Wallet tetap, hijau untuk uang masuk, tab bar 4 + tombol tambah, ukuran sentuh ≥ 44 pt, Dynamic Type.
+  Data di gambar adalah data demo. Detail token di <code>design/redesign/MASTER.md</code>.</p>
+</header>
+
+<div class="row">
+  <!-- 1. Beranda -->
+  <section class="shot">
+    <h2>1 · Beranda</h2>
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>100%</span></div>
+      <div class="scroll">
+        <div class="top">
+          <h1>Saku</h1>
+          <span class="pill"><svg class="ic"><use href="#bolt"/></svg>Otomatis aktif</span>
+          <span class="circle" aria-label="Notifikasi"><svg class="ic"><use href="#bell"/></svg></span>
+        </div>
+
+        <div class="card hero">
+          <div class="label"><span class="muted small">Sisa uang · Desember</span><svg class="ic muted" aria-label="Sembunyikan saldo"><use href="#eye"/></svg></div>
+          <div class="amount-xl rounded">Rp29.742.500</div>
+          <div class="delta in">▲ Rp1.250.000 dari awal bulan</div>
+          <div class="bar" aria-label="Terpakai 38% dari pemasukan"><span style="width:38%;background:var(--brandText)"></span></div>
+          <div class="tiny muted">Terpakai 38% dari uang masuk bulan ini</div>
+          <div class="split">
+            <div><span class="tiny muted">Uang masuk</span><b class="rounded in">+Rp4.850.000</b></div>
+            <div><span class="tiny muted">Terpakai</span><b class="rounded">−Rp1.842.000</b></div>
+          </div>
+        </div>
+
+        <div class="card review">
+          <div class="review-head"><svg class="ic"><use href="#tray"/></svg>2 notifikasi perlu dicek<span style="flex:1"></span><span class="tiny" style="color:var(--brandText)">Lihat semua</span></div>
+          <div class="review-item">
+            <span class="avatar" style="background:#0060af">BCA</span>
+            <div><b style="font-size:15px;display:block">Transaksi Kartu Debit</b><span class="small muted">myBCA · 10.24</span></div>
+            <b class="rounded" style="font-size:17px">Rp185.000</b>
+          </div>
+          <div class="actions2">
+            <button class="btn in"><svg class="ic"><use href="#down"/></svg>Uang masuk</button>
+            <button class="btn out"><svg class="ic"><use href="#up"/></svg>Uang keluar</button>
+          </div>
+        </div>
+
+        <div class="quick">
+          <div><svg class="ic"><use href="#swap"/></svg>Transfer</div>
+          <div><svg class="ic"><use href="#globe"/></svg>Tukar valas</div>
+          <div><svg class="ic"><use href="#trend"/></svg>Kurs</div>
+        </div>
+
+        <div class="section-title"><h3>Kartu</h3><a>Kelola</a></div>
+        <div class="wallet"><div class="wcard" style="--c:#0060af"><div><div class="h"><div><div class="prov">BCA</div><div class="kind">Bank</div></div><span class="chipb rounded">Rp28.612.000</span></div><div class="f"><span class="nm">Tabungan Utama</span><span class="meta"></span></div></div></div><div class="wcard" style="--c:#17a9bd"><div><div class="h"><div><div class="prov">blu</div><div class="kind">Bank digital</div></div><span class="chipb rounded">Rp905.500</span></div><div class="f"><span class="nm">Harian</span><span class="meta"></span></div></div></div><div class="wcard last" style="--c:#00a3c8"><div><div class="h"><div><div class="prov">GoPay</div><div class="kind">E-wallet</div></div><span class="chipb rounded">Rp225.000</span></div><div class="sim"></div><div class="f"><span class="nm">GoPay</span><span class="meta">Hari ini −Rp43.000</span></div></div></div></div>
+      </div>
+      <div class="fade"></div>
+      <nav class="tabbar">
+        <div class="tab active"><svg class="ic"><use href="#home"/></svg>Beranda</div>
+        <div class="tab"><svg class="ic"><use href="#list"/></svg>Aktivitas</div>
+        <div class="tab plus" aria-label="Tambah transaksi"><span><svg class="ic"><use href="#plus"/></svg></span></div>
+        <div class="tab"><svg class="ic"><use href="#cal"/></svg>Tagihan</div>
+        <div class="tab"><svg class="ic"><use href="#grid"/></svg>Lainnya</div>
+      </nav>
+      <div class="home-ind"></div>
+    </div>
+    <ul>
+      <li>Saldo, masuk, terpakai dan bilah progres dalam satu kartu.</li>
+      <li>Notifikasi "Perlu dicek" bisa langsung dijawab Masuk/Keluar dari Beranda.</li>
+      <li>Menu <b>⋯</b> lama dipecah: aksi cepat di Beranda dan sisanya di tab <b>Lainnya</b>.</li>
+    </ul>
+  </section>
+
+  <!-- 2. Aktivitas -->
+  <section class="shot">
+    <h2>2 · Aktivitas (baru)</h2>
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>100%</span></div>
+      <div class="scroll">
+        <div class="top"><h1>Aktivitas</h1><span class="circle" aria-label="Filter"><svg class="ic"><use href="#filter"/></svg></span></div>
+        <div class="search"><svg class="ic"><use href="#search"/></svg>Cari merchant atau catatan</div>
+        <div class="chips">
+          <span class="chip on">Semua akun</span><span class="chip">BCA</span><span class="chip">blu</span><span class="chip">GoPay</span><span class="chip">PayLater</span>
+        </div>
+
+        <div class="card cats">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>Terpakai per kategori</b><span class="small muted">Des</span></div>
+          <div class="c"><span>Belanja</span><div class="track"><span style="width:100%;background:var(--c1)"></span></div><span class="v rounded">Rp785.000</span></div>
+          <div class="c"><span>Makan</span><div class="track"><span style="width:62%;background:var(--c2)"></span></div><span class="v rounded">Rp486.000</span></div>
+          <div class="c"><span>Transport</span><div class="track"><span style="width:41%;background:var(--c3)"></span></div><span class="v rounded">Rp321.000</span></div>
+          <div class="c"><span>Tagihan</span><div class="track"><span style="width:32%;background:var(--c4)"></span></div><span class="v rounded">Rp250.000</span></div>
+        </div>
+
+        <div class="day"><span>HARI INI</span><span class="rounded">−Rp210.000</span></div>
+        <div class="card list" style="padding:4px 16px;margin-bottom:0">
+          <div class="item"><span class="cat"><svg class="ic" style="color:var(--c2)"><use href="#food"/></svg></span><div><b>Kopi Kenangan</b><span class="small muted">GoPay · 08.12</span></div><span class="num rounded">−Rp25.000</span></div>
+          <div class="item"><span class="cat"><svg class="ic" style="color:var(--c1)"><use href="#cart"/></svg></span><div><b>Indomaret</b><span class="small muted">blu · 12.40</span></div><span class="num rounded">−Rp185.000</span></div>
+        </div>
+        <div class="day"><span>KEMARIN</span><span class="rounded in">+Rp4.850.000</span></div>
+        <div class="card list" style="padding:4px 16px">
+          <div class="item"><span class="cat"><svg class="ic" style="color:var(--income)"><use href="#wallet"/></svg></span><div><b>Gaji Desember</b><span class="small muted">BCA · 09.00</span></div><span class="num rounded in">+Rp5.000.000</span></div>
+          <div class="item"><span class="cat"><svg class="ic" style="color:var(--c3)"><use href="#car"/></svg></span><div><b>GoRide</b><span class="small muted">GoPay · 18.31</span></div><span class="num rounded">−Rp18.000</span></div>
+          <div class="item"><span class="cat"><svg class="ic" style="color:var(--c4)"><use href="#bolt2"/></svg></span><div><b>Token PLN</b><span class="small muted">BCA · 20.05</span></div><span class="num rounded">−Rp132.000</span></div>
+        </div>
+      </div>
+      <div class="fade"></div>
+      <nav class="tabbar">
+        <div class="tab"><svg class="ic"><use href="#home"/></svg>Beranda</div>
+        <div class="tab active"><svg class="ic"><use href="#list"/></svg>Aktivitas</div>
+        <div class="tab plus"><span><svg class="ic"><use href="#plus"/></svg></span></div>
+        <div class="tab"><svg class="ic"><use href="#cal"/></svg>Tagihan</div>
+        <div class="tab"><svg class="ic"><use href="#grid"/></svg>Lainnya</div>
+      </nav>
+      <div class="home-ind"></div>
+    </div>
+    <ul>
+      <li>Semua transaksi dari semua akun dalam satu daftar (sekarang hanya ada per akun).</li>
+      <li>Grafik bar per kategori diurutkan dari terbesar, dengan nominal tertulis di setiap baris.</li>
+      <li>Nominal selalu pakai tanda + atau −, jadi artinya tidak bergantung pada warna saja.</li>
+    </ul>
+  </section>
+
+  <!-- 3. Perlu dicek -->
+  <section class="shot">
+    <h2>3 · Perlu dicek</h2>
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>100%</span></div>
+      <div class="scroll">
+        <div class="navbar"><svg class="ic"><use href="#back"/></svg>Beranda<span style="flex:1"></span><span class="muted small">1 dari 2</span></div>
+        <div class="title2">Perlu dicek</div>
+        
+
+        <div class="card" style="margin-top:14px">
+          <div style="display:flex;gap:12px;align-items:center">
+            <span class="avatar" style="background:#0060af">BCA</span>
+            <div style="flex:1"><b>Transaksi Kartu Debit</b><div class="small muted">Tabungan Utama · hari ini 10.24</div></div>
+            <b class="rounded" style="font-size:20px">Rp185.000</b>
+          </div>
+          <div class="notif"><div class="src"><span>Notifikasi myBCA</span><span>10.24</span></div>Transaksi kartu debit Rp185.000 di INDOMARET JKT berhasil.</div>
+
+          <div class="q">Ini uang…</div>
+          <div class="choice">
+            <div><b><svg class="ic in"><use href="#down"/></svg>Masuk</b><span class="tiny muted">Menambah saldo</span></div>
+            <div class="sel"><b><svg class="ic"><use href="#up"/></svg>Keluar <svg class="ic in" style="margin-left:auto"><use href="#check"/></svg></b><span class="tiny muted">Mengurangi saldo</span></div>
+          </div>
+          <div class="toggle">
+            <div><b style="font-size:15px;display:flex;gap:6px;align-items:center"><svg class="ic" style="color:var(--brandText)"><use href="#brain"/></svg>Ingat format ini</b>
+              <span class="tiny muted">Notifikasi serupa dicatat otomatis tanpa ditanya lagi</span></div>
+            <span class="sw" role="switch" aria-checked="true"></span>
+          </div>
+        </div>
+
+        <div class="card" style="padding:4px 16px">
+          <div class="field"><span class="muted">Kategori</span><span>Belanja ›</span></div>
+                    <div class="field"><span class="muted">Akun</span><span>BCA · Tabungan Utama ›</span></div>
+        </div>
+      </div>
+      <div class="stick">
+        <button class="btn primary big"><svg class="ic"><use href="#check"/></svg>Simpan &amp; lanjut</button>
+        <button class="btn big" style="background:transparent;color:var(--danger)">Abaikan notifikasi ini</button>
+      </div>
+      <div class="home-ind"></div>
+    </div>
+    <ul>
+      <li>Pilihan Masuk/Keluar dibuat besar (lebih dari 44 pt), dengan ikon dan teks.</li>
+      <li>"Ingat format ini" terlihat jelas, sehingga fitur pola yang diingat lebih mudah dipahami.</li>
+      <li>Tombol utama tetap di bawah, di area yang mudah dijangkau jempol.</li>
+    </ul>
+  </section>
+
+  <!-- 4. Tambah -->
+  <section class="shot">
+    <h2>4 · Tambah transaksi</h2>
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>100%</span></div>
+      <div class="scroll" style="padding-bottom:0">
+        <div class="grabber"></div>
+        <div class="sheet-top"><span class="muted">Batal</span><b>Transaksi baru</b><span style="width:40px"></span></div>
+        <div class="seg"><div>Masuk</div><div class="on">Keluar</div></div>
+        <div class="amount-entry"><div class="v rounded"><small>Rp</small>45.000<span class="caret"></span></div>
+          <div class="small muted">dari <b style="color:var(--text)">GoPay</b> · saldo Rp225.000</div></div>
+        <div class="catgrid">
+          <div class="on"><svg class="ic" style="color:var(--c2)"><use href="#food"/></svg>Makan</div>
+          <div><svg class="ic" style="color:var(--c1)"><use href="#cart"/></svg>Belanja</div>
+          <div><svg class="ic" style="color:var(--c3)"><use href="#car"/></svg>Transport</div>
+          <div><svg class="ic" style="color:var(--c4)"><use href="#bolt2"/></svg>Tagihan</div>
+          <div><svg class="ic" style="color:#f472b6"><use href="#gift"/></svg>Hadiah</div>
+          <div><svg class="ic" style="color:var(--income)"><use href="#wallet"/></svg>Gaji</div>
+          <div><svg class="ic" style="color:var(--c1)"><use href="#swap"/></svg>Transfer</div>
+          <div><svg class="ic muted"><use href="#more"/></svg>Lainnya</div>
+        </div>
+        <div class="chips"><span class="chip">Hari ini</span><span class="chip">+ Catatan</span><span class="chip">+ Merchant</span></div>
+      </div>
+      <div class="keypad">
+        <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div>
+        <div>000</div><div>0</div><div>⌫</div>
+        <div class="save">Simpan</div>
+      </div>
+    </div>
+    <ul>
+      <li>Nominal ditulis besar di tengah, dengan papan angka yang punya tombol "000" untuk Rupiah.</li>
+      <li>Kategori dipilih dengan sekali ketuk dari grid, tidak lagi lewat menu.</li>
+      <li>Tanggal, catatan, dan merchant cukup lewat chip, jadi formulirnya tetap pendek.</li>
+    </ul>
+  </section>
+  <!-- 5. Beranda: kartu -->
+  <section class="shot">
+    <h2>5 · Beranda — gulir ke bawah (kartu Wallet)</h2>
+    <div class="phone">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span>100%</span></div>
+      <div class="scroll">
+        <div class="section-title" style="margin-top:4px"><h3>Bank &amp; e-wallet</h3><span class="small muted rounded">Rp29.742.500</span></div>
+        <div class="wallet bank"><div class="wcard" style="--c:#0060af"><div><div class="h"><div><div class="prov">BCA</div><div class="kind">Bank</div></div><span class="chipb rounded">Rp28.612.000</span></div><div class="f"><span class="nm">Tabungan Utama</span><span class="meta"></span></div></div></div><div class="wcard" style="--c:#17a9bd"><div><div class="h"><div><div class="prov">blu</div><div class="kind">Bank digital</div></div><span class="chipb rounded">Rp905.500</span></div><div class="f"><span class="nm">Harian</span><span class="meta"></span></div></div></div><div class="wcard last" style="--c:#00a3c8"><div><div class="h"><div><div class="prov">GoPay</div><div class="kind">E-wallet</div></div><span class="chipb rounded">Rp225.000</span></div><div class="sim"></div><div class="f"><span class="nm">GoPay</span><span class="meta">Hari ini −Rp43.000</span></div></div></div></div>
+        <div class="section-title"><h3>PayLater &amp; kartu kredit</h3><span class="small warn rounded">Utang Rp612.500</span></div>
+        <div class="wallet"><div class="wcard last" style="--c:#00805a"><div><div class="h"><div><div class="prov">GoPay Later</div><div class="kind">PayLater · limit Rp5.000.000</div></div><span class="chipb rounded">Utang Rp612.500</span></div><div class="sim"></div><div class="f"><span class="nm">GoPay Later</span><span class="meta">Jatuh tempo tgl 5<div class="lim"><span style="width:12%"></span></div></span></div></div></div></div>
+        <div class="section-title"><h3>Valas</h3><span class="small muted rounded">≈ Rp159.140.000 · <span style="color:var(--brandText)">Buka</span></span></div>
+        <div class="wallet"><div class="wcard" style="--c:#0060af"><div><div class="h"><div><div class="prov">BCA</div><div class="kind">Valas · USD</div></div><span class="chipb rounded">US$5.000,00</span></div><div class="f"><span class="nm">BCA USD</span><span class="meta">≈ Rp79.250.000</span></div></div></div><div class="wcard collapsed" style="--c:#17a9bd"><div><div class="h"><div><div class="prov">blu</div><div class="kind">Valas · SGD</div></div><span class="chipb rounded">S$6.730,00</span></div><div class="sim"></div><div class="f"><span class="nm">blu SGD</span><span class="meta">≈ Rp79.890.000</span></div></div></div></div>
+      </div>
+      <div class="fade"></div>
+      <nav class="tabbar">
+        <div class="tab active"><svg class="ic"><use href="#home"/></svg>Beranda</div>
+        <div class="tab"><svg class="ic"><use href="#list"/></svg>Aktivitas</div>
+        <div class="tab plus"><span><svg class="ic"><use href="#plus"/></svg></span></div>
+        <div class="tab"><svg class="ic"><use href="#cal"/></svg>Tagihan</div>
+        <div class="tab"><svg class="ic"><use href="#grid"/></svg>Lainnya</div>
+      </nav>
+      <div class="home-ind"></div>
+    </div>
+    <ul>
+      <li>Tumpukan kartu seperti Apple Wallet tetap ada, sekarang dikelompokkan per jenis dengan total di judul grup. Grup bisa dilipat (contohnya Valas di bawah PayLater); ketuk untuk membukanya.</li>
+      <li>Kartu valas menampilkan saldo asli dan perkiraan Rupiah. Kartu PayLater menampilkan utang, jatuh tempo, dan bilah pemakaian limit.</li>
+      <li><b>Coba di file HTML:</b> ketuk kartu di belakang untuk membawanya ke depan, atau geser kartu depan ke bawah/atas untuk menukar urutan. Urutan disimpan.</li>
+      <li>Gambar kartu pilihan pengguna (CardArt) tetap didukung. Tanpa gambar, kartu memakai warna penyedia tanpa logo bank.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="tokens">
+  <h2>Token warna</h2>
+  <div class="swatches">
+    <div class="sw2"><i style="background:#000;border-bottom:1px solid var(--border)"></i><div><b>bg</b>#000000</div></div>
+    <div class="sw2"><i style="background:var(--surface)"></i><div><b>surface</b>#121318</div></div>
+    <div class="sw2"><i style="background:var(--surface2)"></i><div><b>surface2</b>#1C1E26</div></div>
+    <div class="sw2"><i style="background:var(--brand)"></i><div><b>brand</b>#6D6AF0</div></div>
+    <div class="sw2"><i style="background:var(--brandText)"></i><div><b>brandText</b>#9B99FF</div></div>
+    <div class="sw2"><i style="background:var(--income)"></i><div><b>income</b>#34D399</div></div>
+    <div class="sw2"><i style="background:var(--warning)"></i><div><b>warning</b>#FBBF24</div></div>
+    <div class="sw2"><i style="background:var(--danger)"></i><div><b>danger</b>#F87171</div></div>
+    <div class="sw2"><i style="background:var(--text2)"></i><div><b>textSecondary</b>#A3A8B5</div></div>
+  </div>
+  <h2 style="margin-top:20px">Apa yang berubah dari versi sekarang</h2>
+  <table class="compare">
+    <tr><th>Sekarang</th><th>Usulan v2</th><th>Alasan (skill)</th></tr>
+    <tr><td>Satu halaman panjang + menu ⋯</td><td>Tab bar: Beranda · Aktivitas · ＋ · Tagihan · Lainnya</td><td>Navigation: bottom nav ≤ 5, deep linking</td></tr>
+    <tr><td>Tidak ada daftar semua transaksi</td><td>Tab Aktivitas + cari + filter akun</td><td>Product: finance tracker → riwayat & kategori</td></tr>
+    <tr><td>"Perlu dicek" hanya banner</td><td>Bisa dijawab langsung di Beranda</td><td>Interaction: kurangi langkah untuk aksi utama</td></tr>
+    <tr><td>Abu #8E8E93, tombol bulat 40 pt</td><td>Abu #A3A8B5, target ≥ 44 pt</td><td>Accessibility: kontras & touch target</td></tr>
+    <tr><td>Font ukuran tetap (36/30 pt)</td><td>Dynamic Type (rounded)</td><td>SwiftUI: Support Dynamic Type (High)</td></tr>
+    <tr><td>Emoji 👋 di sambutan</td><td>SF Symbols saja</td><td>Pro rules: no emoji as icons</td></tr>
+    <tr><td>Kartu Wallet di satu tumpukan panjang</td><td>Tetap kartu Wallet, dikelompokkan: Bank &amp; e-wallet · Valas · PayLater + total per grup</td><td>Pengguna suka kartu; grup memperjelas hierarki</td></tr>
+    <tr><td>Merah/hijau saja</td><td>Tanda +/−, ikon panah</td><td>UX: don't convey by color alone</td></tr>
+  </table>
+</section>
+
+<script>
+/* Prototipe: tumpukan kartu ala Wallet.
+   - Ketuk kartu di belakang → naik ke depan.
+   - Geser kartu depan ke bawah → pindah ke belakang; geser ke atas (di mana saja pada tumpukan) → kartu paling belakang maju.
+   Di app: urutan disimpan ke Account.sortOrder, animasi pakai spring, haptic ringan saat kartu berpindah. */
+const PEEK = 64, FULL = 226, THRESHOLD = 50;
+document.querySelectorAll(".wallet").forEach((w) => {
+  if (w.querySelector(".collapsed")) return;              // grup terlipat tidak ikut
+  const cards = [...w.querySelectorAll(".wcard")];
+  if (cards.length < 2) return;
+  w.classList.add("live");
+  w.style.height = (cards.length - 1) * PEEK + FULL + "px";
+  let order = cards.slice();                               // indeks 0 = paling belakang (atas), terakhir = depan
+  const layout = (dragY = 0) => order.forEach((c, i) => {
+    const front = i === order.length - 1;
+    c.style.zIndex = i + 1;
+    c.classList.toggle("front", front);
+    c.style.transform = `translateY(${i * PEEK + (front ? dragY : 0)}px)`;
+  });
+  layout();
+  const toFront = (c) => { order = order.filter((x) => x !== c).concat(c); layout(); };
+  const frontToBack = () => { order = [order.at(-1), ...order.slice(0, -1)]; layout(); };
+  const backToFront = () => { order = [...order.slice(1), order[0]]; layout(); };
+
+  let start = null, moved = false, target = null;
+  w.addEventListener("pointerdown", (e) => {
+    target = e.target.closest(".wcard"); if (!target) return;
+    start = e.clientY; moved = false;
+    w.setPointerCapture(e.pointerId);
+    if (target === order.at(-1)) target.classList.add("dragging");
+  });
+  w.addEventListener("pointermove", (e) => {
+    if (start === null) return;
+    const dy = e.clientY - start;
+    if (Math.abs(dy) > 6) moved = true;
+    if (target === order.at(-1)) layout(Math.max(-90, Math.min(140, dy * 0.8)));
+  });
+  const end = (e) => {
+    if (start === null) return;
+    const dy = e.clientY - start;
+    order.at(-1).classList.remove("dragging");
+    if (!moved) { if (target !== order.at(-1)) toFront(target); else layout(); }
+    else if (dy > THRESHOLD) frontToBack();
+    else if (dy < -THRESHOLD) backToFront();
+    else layout();
+    start = null; target = null;
+  };
+  w.addEventListener("pointerup", end);
+  w.addEventListener("pointercancel", end);
+  // Petunjuk singkat di atas tumpukan
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.textContent = "Ketuk kartu atau geser naik/turun untuk menukar";
+  w.before(hint);
+});
+</script>
+</body>
+</html>

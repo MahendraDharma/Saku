@@ -8,6 +8,9 @@ struct ReviewInboxView: View {
     @Query(sort: \PendingCapture.receivedAt, order: .reverse) private var pending: [PendingCapture]
     @State private var manual: PendingCapture?
     @State private var message: String?
+    /// Pilihan Masuk/Keluar & "Ingat format ini" per notifikasi.
+    @State private var choice: [UUID: Direction] = [:]
+    @State private var forget: Set<UUID> = []
 
     var body: some View {
         ScrollView {
@@ -28,7 +31,7 @@ struct ReviewInboxView: View {
             .padding(.bottom, 40)
         }
         .background(Theme.bg)
-        .navigationTitle("Perlu Dicek")
+        .navigationTitle("Perlu dicek")
         .navigationBarTitleDisplayMode(.large)
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {}
         .sheet(item: $manual) { item in
@@ -43,9 +46,7 @@ struct ReviewInboxView: View {
     private func card(_ item: PendingCapture) -> some View {
         Panel(spacing: 10) {
             HStack(spacing: 8) {
-                Text(item.provider.displayName).font(.caption)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                ProviderBadge(provider: item.provider)
                 if item.kind == .possibleDuplicate {
                     Text("Kemungkinan duplikat").font(.caption.weight(.semibold)).foregroundStyle(Theme.warning)
                         .padding(.horizontal, 8).padding(.vertical, 3)
@@ -53,8 +54,13 @@ struct ReviewInboxView: View {
                 }
                 Text(item.receivedAt.reviewTime).font(.caption).foregroundStyle(Theme.textSecondary)
                 Spacer()
+                if let amount = item.parsedAmount {
+                    Text(Currency.find(item.parsedCurrencyCode ?? "IDR").format(amount))
+                        .font(Theme.amountRow).monospacedDigit()
+                }
                 Button { context.delete(item); try? context.save() } label: {
                     Image(systemName: "trash").font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        .frame(width: 36, height: 36)
                 }
                 .accessibilityLabel("Hapus notifikasi")
             }
@@ -66,10 +72,6 @@ struct ReviewInboxView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12).padding(.vertical, 10)
             .background(Theme.surface2, in: RoundedRectangle(cornerRadius: Theme.radiusS, style: .continuous))
-            if let amount = item.parsedAmount {
-                Text("Terbaca: \(Currency.find(item.parsedCurrencyCode ?? "IDR").format(amount))\(item.parsedMerchant.map { " · \($0)" } ?? "")")
-                    .font(.caption).foregroundStyle(Theme.textSecondary)
-            }
             Label(item.reason, systemImage: "bell")
                 .font(.footnote).foregroundStyle(Theme.warning)
             actions(for: item)
@@ -88,13 +90,30 @@ struct ReviewInboxView: View {
                     .buttonStyle(.sakuSmall)
             }
         case .review, .fragment:
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 if hasAmount {
-                    HStack(spacing: 8) {
-                        Button("Catat: Pengeluaran") { confirm(item, .expense) }
-                            .buttonStyle(SakuButtonStyle(kind: .primary, compact: true))
-                        Button("Pemasukan") { confirm(item, .income) }.buttonStyle(.sakuSmall)
+                    let selected = choice[item.id] ?? item.parsedDirection
+                    Text("Ini uang…").font(.subheadline.weight(.semibold))
+                    HStack(spacing: 10) {
+                        directionTile(item, .income, "Masuk", "Menambah saldo", "arrow.down", selected)
+                        directionTile(item, .expense, "Keluar", "Mengurangi saldo", "arrow.up", selected)
                     }
+                    if item.kind == .review {
+                        Toggle(isOn: Binding(get: { !forget.contains(item.id) },
+                                             set: { if $0 { forget.remove(item.id) } else { forget.insert(item.id) } })) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label("Ingat format ini", systemImage: "brain").font(.subheadline.weight(.semibold))
+                                Text("Notifikasi serupa dicatat otomatis tanpa ditanya lagi")
+                                    .font(.caption).foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .tint(Theme.positive)
+                    }
+                    Button { confirm(item, selected, remember: !forget.contains(item.id)) } label: {
+                        Label("Simpan", systemImage: "checkmark").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.sakuPrimary)
+                    .disabled(selected == nil)
                 }
                 HStack(spacing: 8) {
                     if item.kind == .review { Button("Coba lagi") { retry(item) }.buttonStyle(.sakuSmall) }
@@ -104,8 +123,33 @@ struct ReviewInboxView: View {
         }
     }
 
-    private func confirm(_ item: PendingCapture, _ direction: Direction?) {
-        show(CaptureService(context: context).confirm(item, direction: direction))
+    private func confirm(_ item: PendingCapture, _ direction: Direction?, remember: Bool = true) {
+        show(CaptureService(context: context).confirm(item, direction: direction, remember: remember))
+    }
+
+    private func directionTile(_ item: PendingCapture, _ direction: Direction, _ title: String, _ detail: String,
+                               _ symbol: String, _ selected: Direction?) -> some View {
+        let isOn = selected == direction
+        return Button { choice[item.id] = direction } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Label(title, systemImage: symbol).font(.headline)
+                        .foregroundStyle(direction == .income ? Theme.positive : .primary)
+                    Spacer()
+                    if isOn { Image(systemName: "checkmark").foregroundStyle(Theme.positive) }
+                }
+                Text(detail).font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .background(isOn ? Theme.positive.opacity(0.08) : Theme.surface2,
+                        in: RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
+                .strokeBorder(isOn ? Theme.positive : Theme.border, lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     /// Berguna setelah akun yang dibutuhkan ditambahkan.

@@ -138,74 +138,55 @@ struct AddEntryView: View {
                                        firstDueDate: firstDue)
     }
 
+    private let gridCategories: [SakuCore.Category] = [.food, .groceries, .shopping, .transport, .bills, .entertainment,
+                                                       .health, .education, .topUp, .income, .debtPayment, .other]
+    @FocusState private var merchantFocused: Bool
+
     var body: some View {
         NavigationStack {
-            Form {
-                // Layar Figma 04: nominal besar di tengah + segmented.
-                Section {
-                    VStack(spacing: 14) {
-                        BigAmountField(minor: $amount, currency: account?.currency ?? .idr)
-                        Picker("Jenis", selection: $direction) {
-                            Text("Pengeluaran").tag(Direction.expense)
-                            Text(account?.isLiability == true ? "Pembayaran" : "Pemasukan").tag(Direction.income)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Picker("Jenis", selection: $direction) {
+                        Text(account?.isLiability == true ? "Pembayaran" : "Masuk").tag(Direction.income)
+                        Text("Keluar").tag(Direction.expense)
+                    }
+                    .pickerStyle(.segmented)
+
+                    amountDisplay
+
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                        ForEach(gridCategories) { cat in categoryTile(cat) }
+                    }
+
+                    Panel(spacing: 0) {
+                        HStack {
+                            Text("Merchant")
+                            TextField("Opsional", text: $merchant)
+                                .multilineTextAlignment(.trailing)
+                                .foregroundStyle(Theme.textSecondary)
+                                .focused($merchantFocused)
+                                .submitLabel(.done)
+                                .onChange(of: merchant) { autoCategory() }
                         }
-                        .pickerStyle(.segmented)
+                        .frame(minHeight: 44)
+                        ThemeDivider()
+                        DatePicker("Tanggal", selection: $date).frame(minHeight: 44)
                     }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+
+                    if isPaylaterPurchase { paylaterPanel }
                 }
-                Section {
-                    Picker("Akun", selection: $account) {
-                        ForEach(accounts) { Text($0.name).tag(Account?.some($0)) }
-                    }
-                    Picker("Kategori", selection: $category) {
-                        ForEach(SakuCore.Category.allCases) { Label($0.displayName, systemImage: $0.symbol).tag($0) }
-                    }
-                    HStack {
-                        Text("Merchant")
-                        TextField("Opsional", text: $merchant)
-                            .multilineTextAlignment(.trailing)
-                            .foregroundStyle(Theme.textSecondary)
-                            .onChange(of: merchant) { autoCategory() }
-                    }
-                    DatePicker("Tanggal", selection: $date)
-                }
-                if isPaylaterPurchase {
-                    Section {
-                        Toggle("Buat jadwal cicilan + pengingat", isOn: $makePlan).tint(Theme.positive)
-                        if makePlan {
-                            Picker("Tenor", selection: $months) {
-                                ForEach([1, 2, 3, 6, 9, 12, 24], id: \.self) { Text("\($0) bulan").tag($0) }
-                            }
-                            HStack {
-                                Text("Bunga / bulan")
-                                Spacer()
-                                TextField("0", value: $interest, format: .number.precision(.fractionLength(0...2)))
-                                    .keyboardType(.decimalPad)
-                                    .multilineTextAlignment(.trailing)
-                                    .foregroundStyle(Theme.textSecondary)
-                                    .frame(width: 80)
-                                Text("%").foregroundStyle(Theme.textSecondary)
-                            }
-                            DatePicker("Jatuh tempo pertama", selection: $firstDue, displayedComponents: .date)
-                        }
-                    } header: { Text("PayLater") } footer: {
-                        Text("Anda akan diingatkan H-3, H-1, dan pada hari jatuh tempo.")
-                    }
-                    if !plan.isEmpty {
-                        let total = plan.reduce(0) { $0 + $1.amount }
-                        Section("Perkiraan cicilan") {
-                            ForEach(plan, id: \.index) { p in
-                                StatRow(label: "\(p.index) · \(p.dueDate.shortDate)", value: Rupiah.format(p.amount))
-                            }
-                            StatRow(label: total > amount ? "Total (bunga \(Rupiah.format(total - amount)))" : "Total",
-                                    value: Rupiah.format(total), tint: total > amount ? Theme.warning : nil)
-                        }
-                    }
-                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle("Transaksi Baru")
+            .background(Theme.bg)
+            .safeAreaInset(edge: .bottom) {
+                if !merchantFocused {
+                    AmountKeypad(minor: $amount, currency: account?.currency ?? .idr,
+                                 canSave: account != nil && amount > 0, onSave: save)
+                }
+            }
+            .navigationTitle("Transaksi baru")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Batal") { dismiss() } }
@@ -221,6 +202,104 @@ struct AddEntryView: View {
             }
             .onChange(of: account) { updateDueDate() }
             .onChange(of: date) { updateDueDate() }
+        }
+    }
+
+    /// Nominal besar + pilihan akun di bawahnya.
+    private var amountDisplay: some View {
+        let currency = account?.currency ?? .idr
+        return VStack(spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(currency.isRupiah ? "Rp" : currency.code)
+                    .font(.system(.title, design: .rounded).weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                Text(currency.format(amount).trimmingPrefix(currency.isRupiah ? "Rp" : currency.code)
+                        .trimmingCharacters(in: .whitespaces))
+                    .font(.system(size: 56, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(amount == 0 ? Theme.textSecondary : .primary)
+                    .minimumScaleFactor(0.4)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+                    .animation(.snappy, value: amount)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Nominal \(currency.format(amount))")
+            Menu {
+                Picker("Akun", selection: $account) {
+                    ForEach(accounts) { Text($0.name).tag(Account?.some($0)) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if let account { Circle().fill(account.provider.color).frame(width: 10, height: 10) }
+                    Text(account.map { "\(direction == .income ? "ke" : "dari") \($0.name)" } ?? "Pilih akun")
+                        .font(.subheadline.weight(.semibold))
+                    if let account, !account.isLiability {
+                        Text("· saldo \(account.format(account.balance))")
+                            .font(.subheadline).foregroundStyle(Theme.textSecondary).monospacedDigit()
+                    }
+                    Image(systemName: "chevron.up.chevron.down").font(.caption)
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 14).frame(minHeight: 36)
+                .background(Theme.surface, in: Capsule())
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+
+    private func categoryTile(_ cat: SakuCore.Category) -> some View {
+        let isOn = category == cat
+        return Button { category = cat } label: {
+            VStack(spacing: 6) {
+                Image(systemName: cat.symbol).font(.title3).foregroundStyle(cat.tint)
+                Text(cat.displayName).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(.horizontal, 4)
+            .background(isOn ? Theme.accent.opacity(0.16) : Theme.surface,
+                        in: RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusM, style: .continuous)
+                .strokeBorder(isOn ? Theme.accentText : Theme.border, lineWidth: isOn ? 1.5 : 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(cat.displayName)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+
+    private var paylaterPanel: some View {
+        Panel(spacing: 10) {
+            Text("PayLater").font(.headline)
+            Toggle("Buat jadwal cicilan + pengingat", isOn: $makePlan).tint(Theme.positive)
+            if makePlan {
+                Picker("Tenor", selection: $months) {
+                    ForEach([1, 2, 3, 6, 9, 12, 24], id: \.self) { Text("\($0) bulan").tag($0) }
+                }
+                .pickerStyle(.menu)
+                HStack {
+                    Text("Bunga / bulan")
+                    Spacer()
+                    TextField("0", value: $interest, format: .number.precision(.fractionLength(0...2)))
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(.trailing)
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 80)
+                    Text("%").foregroundStyle(Theme.textSecondary)
+                }
+                DatePicker("Jatuh tempo pertama", selection: $firstDue, displayedComponents: .date)
+                Text("Anda akan diingatkan H-3, H-1, dan pada hari jatuh tempo.")
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
+                if !plan.isEmpty {
+                    let total = plan.reduce(0) { $0 + $1.amount }
+                    ThemeDivider()
+                    ForEach(plan, id: \.index) { p in
+                        StatRow(label: "\(p.index) · \(p.dueDate.shortDate)", value: Rupiah.format(p.amount))
+                    }
+                    StatRow(label: total > amount ? "Total (bunga \(Rupiah.format(total - amount)))" : "Total",
+                            value: Rupiah.format(total), tint: total > amount ? Theme.warning : nil)
+                }
+            }
         }
     }
 

@@ -168,7 +168,8 @@ struct CaptureService {
 
     /// Mencatat item "Perlu dicek" dengan hasil baca parser (atau arah yang dipilih pengguna).
     @discardableResult
-    func confirm(_ item: PendingCapture, direction: Direction? = nil) -> Outcome {
+    /// `remember`: simpan pilihan arah untuk notifikasi berformat sama (pilihan "Ingat format ini").
+    func confirm(_ item: PendingCapture, direction: Direction? = nil, remember: Bool = true) -> Outcome {
         guard let amount = item.parsedAmount ?? AmountParser.firstAmount(in: item.fullText) else {
             return .needsReview("Nominal tidak ditemukan. Catat manual.")
         }
@@ -179,7 +180,7 @@ struct CaptureService {
         }
         let dir = direction ?? item.parsedDirection ?? .expense
         // Pengguna memilih arah sendiri → ingat untuk notifikasi berformat sama berikutnya.
-        if item.kind == .review, let direction {
+        if item.kind == .review, remember, let direction {
             LearnedPatternStore.learn(provider: item.provider, title: item.title, body: item.body, direction: direction)
             Task { await PatternSync.sync() }
         }

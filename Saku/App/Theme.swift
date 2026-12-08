@@ -1,24 +1,54 @@
 import SwiftUI
+import SakuCore
 
-/// Token desain dari Figma "Saku – UI/UX" (koleksi variabel "Saku", mode Dark).
+/// Token desain v2 (`design/redesign/MASTER.md`, disusun dengan skill ui-ux-pro-max). Mode gelap OLED.
+/// Nama token lama tetap dipakai supaya seluruh layar ikut berubah; jangan hardcode warna di view.
 enum Theme {
     static let bg = Color.black
-    static let surface = Color(hex: 0x1C1C1E)
-    static let surface2 = Color(hex: 0x2C2C2E)
-    static let textSecondary = Color(hex: 0x8E8E93)
-    static let accent = Color(hex: 0x5E5CE6)
-    static let positive = Color(hex: 0x30D158)
-    static let warning = Color(hex: 0xFF9F0A)
-    static let danger = Color(hex: 0xFF453A)
-    static let divider = Color(hex: 0x38383A)
+    static let surface = Color(hex: 0x121318)
+    static let surface2 = Color(hex: 0x1C1E26)
+    static let elevated = Color(hex: 0x262935)
+    static let border = Color.white.opacity(0.08)
+    /// Kontras 7,6:1 di atas `surface` (lama #8E8E93).
+    static let textSecondary = Color(hex: 0xA3A8B5)
+    /// Isi tombol utama / tab aktif (teks putih di atasnya 4,6:1).
+    static let accent = Color(hex: 0x6D6AF0)
+    /// Teks & ikon ungu di latar gelap.
+    static let accentText = Color(hex: 0x9B99FF)
+    /// Uang masuk.
+    static let positive = Color(hex: 0x34D399)
+    static let warning = Color(hex: 0xFBBF24)
+    static let danger = Color(hex: 0xF87171)
+    static let divider = Color.white.opacity(0.08)
+    /// Warna kategori di grafik (selalu disertai label).
+    static let chart: [Color] = [Color(hex: 0x60A5FA), Color(hex: 0xA78BFA), Color(hex: 0xF472B6), Color(hex: 0xFBBF24),
+                                 Color(hex: 0x2DD4BF), Color(hex: 0xFB923C)]
 
     static let radiusS: CGFloat = 12
-    static let radiusM: CGFloat = 18
-    static let radiusL: CGFloat = 22
+    static let radiusM: CGFloat = 16
+    static let radiusL: CGFloat = 24
 
-    /// Text style "Amount/XL" & "Amount/L" (SF Pro Rounded Bold).
-    static let amountXL = Font.system(size: 36, weight: .bold, design: .rounded)
-    static let amountL = Font.system(size: 30, weight: .bold, design: .rounded)
+    /// Nominal (SF Pro Rounded) — ikut Dynamic Type.
+    static let amountXL = Font.system(.largeTitle, design: .rounded).bold()
+    static let amountL = Font.system(.title, design: .rounded).bold()
+    static let amountRow = Font.system(.body, design: .rounded).weight(.semibold)
+}
+
+extension SakuCore.Category {
+    /// Warna ikon kategori (selalu bersama ikon + nama).
+    var tint: Color {
+        switch self {
+        case .food: Theme.chart[1]
+        case .groceries, .shopping: Theme.chart[0]
+        case .transport: Theme.chart[2]
+        case .bills: Theme.chart[3]
+        case .entertainment, .education: Theme.chart[4]
+        case .health: Theme.danger
+        case .income: Theme.positive
+        case .topUp, .transfer, .exchange, .debtPayment: Theme.accentText
+        case .other: Theme.textSecondary
+        }
+    }
 }
 
 /// Kotak gelap bersudut membulat ("Panel" di Figma).
@@ -27,9 +57,10 @@ struct Panel<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) { content }
-            .padding(18)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radiusL, style: .continuous).strokeBorder(Theme.border))
     }
 }
 
@@ -52,15 +83,16 @@ struct StatRow: View {
     }
 }
 
-/// Komponen "Circle Button" 40 pt.
+/// Tombol bulat 44 pt (target sentuh minimum iOS).
 struct CircleIcon: View {
     let systemName: String
     var body: some View {
         Image(systemName: systemName)
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(.white)
-            .frame(width: 40, height: 40)
+            .frame(width: 44, height: 44)
             .background(Theme.surface, in: Circle())
+            .overlay(Circle().strokeBorder(Theme.border))
     }
 }
 
@@ -90,10 +122,11 @@ struct SakuButtonStyle: ButtonStyle {
         configuration.label
             .font(kind == .small ? .subheadline.weight(.semibold) : (compact ? .subheadline.weight(.semibold) : .headline))
             .lineLimit(1)
-            .foregroundStyle(kind == .primary ? Color.black : Color.white)
-            .padding(.horizontal, kind == .small ? 12 : (compact ? 16 : 20))
-            .padding(.vertical, kind == .small ? 6 : (compact ? 10 : 15))
-            .background(kind == .primary ? Color.white : Theme.surface2, in: Capsule())
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, kind == .small ? 14 : (compact ? 16 : 20))
+            .padding(.vertical, kind == .small ? 8 : (compact ? 11 : 15))
+            .frame(minHeight: kind == .small ? 36 : 44)
+            .background(kind == .primary ? Theme.accent : Theme.surface2, in: Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
     }
 }

@@ -27,6 +27,7 @@ Saku = aplikasi iOS pencatat keuangan ala *Worthful*, untuk Indonesia.
 | App SwiftUI + SwiftData | ✅ build sukses; jalan di simulator dengan data demo (`-demo`) |
 | Simulator | 🟡 runtime iOS 27 terpasang (iPhone 15). Home + panel Valas + layout Tukar Valas terverifikasi; ketik nominal → Simpan belum terverifikasi (Mac 8 GB terlalu lambat, input keyboard tidak masuk) |
 | Figma | ✅ 6 layar + komponen; pengguna sedang meninjau |
+| Desain v2 (`design/redesign`) → SwiftUI | 🟡 diterapkan, build + 64 tes lolos; **belum dilihat di simulator** (simulator macet di logo Apple) — cek di iPhone |
 | Desain Figma → SwiftUI | ✅ Keenam layar Figma (01–06) sudah diterapkan & dilihat di simulator. Belum diuji: ketukan tombol & isi nominal (simulator terlalu lambat) |
 | Pengingat masa pasang (profil 7 hari) | ✅ build & tes lolos; profil asli terbaca (habis Selasa 15 Des 2026 02.12). Belum terlihat di iPhone — perlu dipasang ulang sekali |
 | Uji di iPhone asli dengan notifikasi nyata | ❌ belum — **prioritas setelah simulator** |
@@ -310,3 +311,20 @@ Kredivo, Akulaku. Minta pengguna screenshot/salin notifikasi (sensor nomor) lalu
   (setelah pasang ulang pengingat lama hilang). Pengingat cicilan `installment-…` tidak disentuh. Home:
   `InstallExpiryBanner` saat ≤ 2 hari (oranye), merah saat ≤ 6 jam/habis, berisi tanggal + cara pasang ulang.
   Panduan (Pencatat Otomatis): bagian "Masa pasang app". Simulator/tanpa profil → fitur diam.
+- 2026-12-08 — **Usulan UI/UX v2 (draf, belum diterapkan).** Dibuat dengan skill ui-ux-pro-max (MIT,
+  nextlevelbuilder; hanya dipakai untuk mencari panduan, tidak ada kodenya di repo). Hasil: `design/redesign/MASTER.md`
+  (token warna/tipografi/spasi, navigasi tab bar Beranda·Aktivitas·＋·Tagihan·Lainnya, checklist aksesibilitas) dan
+  mockup 4 layar `design/redesign/mockup.html` + `mockup.png` (Beranda, Aktivitas baru, Perlu dicek, Tambah transaksi).
+  Revisi atas permintaan pengguna: kartu ala Apple Wallet (CardStack) dipertahankan — Beranda bagian "Kartu",
+  dikelompokkan Bank & e-wallet · PayLater · Valas (grup bisa dilipat) dengan total per grup (layar 5).
+  Tukar urutan kartu: ketuk kartu belakang → ke depan; geser kartu depan turun/naik (prototipe interaktif di mockup.html).
+  Menunggu persetujuan pengguna sebelum mengubah SwiftUI.
+- 2026-12-08 — **UI v2 diterapkan ke SwiftUI** (disetujui pengguna). `Theme.swift`: token baru (warna MASTER.md, radius
+  12/16/24, nominal Dynamic Type rounded). `RootView`: tab bar melayang Beranda·Aktivitas·＋·Tagihan·Lainnya (FAB lama dihapus).
+  Baru: `ActivityView` (semua transaksi per hari, cari, filter akun, bar kategori bulan ini), `MoreView` (isi menu ⋯ lama).
+  Beranda: hero ringkasan + bilah terpakai, kotak Perlu dicek dengan tombol Masuk/Keluar langsung, aksi cepat, `WalletStack`
+  per grup (Valas bisa dilipat, `@AppStorage("valasCollapsed")`). **Tukar kartu: tekan-tahan ±0,25 dtk lalu geser** (beda dari
+  mockup yang geser langsung) supaya geser biasa tetap menggulir halaman; ketuk kartu belakang → ke depan; urutan → `sortOrder`.
+  Perlu dicek: pilih Masuk/Keluar + sakelar "Ingat format ini" (`CaptureService.confirm(remember:)`) + Simpan.
+  Tambah transaksi: papan angka sendiri (`AmountKeypad` di Formatting.swift; Rupiah "000", valas sen "00"), grid kategori 4 kolom,
+  chip akun + saldo; bagian PayLater/cicilan tidak berubah logikanya.
